@@ -1,7 +1,0 @@
-streamlit>=1.50
-pandas>=2.2
-numpy
-scipy>=1.11
-plotly>=5.20
-python-calamine
-openpyxl
