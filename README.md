@@ -11,7 +11,7 @@ There are two front ends. Both use the modules in `tqa/` and give the same resul
 | Front end | Where | Use it when |
 |---|---|---|
 | Streamlit app | `app.py` (this folder) | You want to run it on your computer or on a server. |
-| Browser artifact | `web/` (published as a Claude artifact) | You want to open it with no set-up. |
+| Static website | `web/` | You want to open it with no set-up. |
 
 ## Run on your computer
 
@@ -83,8 +83,4 @@ and the customers, prices and costs are made up. Its results say nothing about T
 | `demo/` | Fake demo data: 160 invented parts (DEMO-0001 to DEMO-0160), 18 months of invented sales, and a stock file. |
 | `tools/make_demo.py` | Makes the demo files again. Nothing in it comes from TQA data. |
 | `web/` | Browser artifact source (Pyodide). It holds the same demo files in `web/data/`. |
-| `legacy/app_v1.py` | The first analyst app. It is kept for reference and is not maintained. |
 | `MODEL_NOTES.md` | Model, approved edits and placeholder values. |
-
-The technical documentation (data quirks, program limits, open questions for TQA) is in the Claude Doc
-"TQA Parts Planner: technical documentation".
