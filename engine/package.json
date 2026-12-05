@@ -1,0 +1,22 @@
+{
+  "name": "tqa-engine",
+  "version": "1.0.0",
+  "description": "TQA parts planner engine (TypeScript, runs in a Web Worker). Build: npm run build",
+  "scripts": {
+    "build": "node build.mjs",
+    "parity": "TEST_ONLY=1 node build.mjs && node --max-old-space-size=6000 dist/parity.mjs",
+    "typecheck": "tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --skipLibCheck src/*.ts"
+  },
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "xlsx": "^0.18.5"
+  },
+  "dependencies": {
+    "highs": "^1.16.0"
+  },
+  "private": true
+}
