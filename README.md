@@ -80,6 +80,3 @@ Do not add any real PRS export to the repository.
 | `demo/` | Fake demo data (same files as `docs/data/`). |
 | `tools/make_demo.py` | Makes the demo files again. Nothing in it comes from TQA data. |
 | `MODEL_NOTES.md` | Model, approved edits and placeholder values. |
-
-The technical documentation (data quirks, program limits, open questions for TQA) is in the Claude Doc
-"TQA Parts Planner: technical documentation".
