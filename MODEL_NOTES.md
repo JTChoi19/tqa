@@ -1,15 +1,8 @@
 ### Workflow
 **① Pipeline** → **② Segmentation** → **③ Forecasts** → **④ Backtest** → **⑤ MILP ordering & disposal**
 
-Every module lives in `tqa/` and can run without the app:
-`pipeline.py`, `segmentation.py`, `forecasting.py`, `simulation.py`, `optimization.py`, `fleet.py`.
-
 ### Data used
-* **PRS 2025 and PRS 2026** (SAP Parts Retail Sales): one sheet per month, Jan 2025 to Oct 2026.
-  * Headers differ between sheets, so they are mapped to one schema.
-  * The 2025 APRIL sheet is a copy of MARCH. It is removed and April 2025 is filled from its neighbouring months (this can be switched off).
-  * The 2025 FEB trailing columns are shifted and are ignored.
-  * The 2026 NOV sheet is empty.
+* **SAP Parts Retail Sales**: One sheet per month, Jan 2025 to Oct 2026.
 * **Demand** = net quantity per part per month. Cancelled billings are removed. Warranty and internal lines count as demand.
 * **Unit cost** = Purchased Cost ÷ qty. **Unit price** = SRP less discount ÷ qty.
 * **Vehicle files**: only used for the optional vehicle-family part of φ.
@@ -54,7 +47,6 @@ Budget, volume, N_max, O_max and κ are off by default.
 Stock data goes in a stock CSV, uploaded on the Load data page (the older notes call it **part_attributes.csv**). Its columns are `material, on_hand, on_order, lead_time, volume, critical, pack_size, salvage_value, unit_cost`. Every column is optional, and the tab has a template to download.
 
 ### Known limits
-* There are only 22 months of history, and sales are a stand-in for demand: lost sales are not recorded.
 * Parts that never sold in the window are invisible until on-hand data arrives.
 * The inventory replay uses one α (0.3) for every method.
 * The institutional-account detector is a name heuristic. A customer-type field from SAP would replace it.
