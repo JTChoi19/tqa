@@ -1,0 +1,92 @@
+// Web Worker: the planner runs here, so the page stays responsive.
+// Messages in:  {id, fn, args}   out: {id, result} | {id, error} | {type:'progress', text}
+import loadHighs from 'highs';
+import { Engine, type RawTable } from './engine';
+import { parseCsv } from './util';
+import { readXlsx } from './xlsx_fast';
+
+declare const self: any;
+const base = new URL('.', self.location.href).href;
+const progress = (text: string) => self.postMessage({ type: 'progress', text });
+let engine: Engine | null = null;
+
+async function boot() {
+  const highs = await loadHighs({ locateFile: (f: string) => base + 'vendor/' + f });
+  engine = new Engine(highs);
+}
+const ready = boot();
+
+let xlsxLoaded = false;
+function xlsx(): any {
+  if (!xlsxLoaded) {
+    progress('Loading the Excel reader…');
+    // module workers cannot use importScripts; evaluate the vendored UMD build instead
+    const req = new XMLHttpRequest();
+    req.open('GET', base + 'vendor/xlsx.full.min.js', false);
+    req.send();
+    if (req.status !== 200) throw new Error(`vendor/xlsx.full.min.js: HTTP ${req.status}. Check that the file is in the vendor folder.`);
+    (0, eval)(req.responseText);
+    xlsxLoaded = true;
+  }
+  return self.XLSX;
+}
+
+async function getText(path: string) {
+  const r = await fetch(base + path, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+  return r.text();
+}
+
+const api: Record<string, (...a: any[]) => any> = {
+  async ping() { await ready; return { ok: true }; },
+  async load_upload(files: { name: string; data: ArrayBuffer }[]) {
+    const tables: RawTable[] = [];
+    for (const f of files) {
+      if (/\.csv$/i.test(f.name)) {
+        progress(`Reading ${f.name}…`);
+        tables.push({ file: f.name, sheet: '', rows: parseCsv(new TextDecoder().decode(f.data)) });
+        continue;
+      }
+      if (/\.xls[xm]$/i.test(f.name)) {
+        try { tables.push(...await readXlsx(f.name, f.data, progress)); continue; }
+        catch (err) { console.warn('Fast Excel reader failed, using SheetJS', err); }
+      }
+      const X = xlsx();
+      progress(`Reading ${f.name}…`);
+      const wb = X.read(new Uint8Array(f.data), { type: 'array', cellDates: true, dense: true });
+      for (const sn of wb.SheetNames) {
+        progress(`Reading ${f.name}, sheet ${sn}…`);
+        tables.push({ file: f.name, sheet: sn, rows: parseCsv(X.utils.sheet_to_csv(wb.Sheets[sn], { dateNF: 'yyyy-mm-dd' })) });
+      }
+    }
+    progress('Cleaning the sales lines…');
+    return engine!.loadTables(tables);
+  },
+  async load_demo() {
+    const text = await getText('data/demo_sales.csv');
+    const r: any = engine!.loadTables([{ file: 'demo_sales.csv', sheet: '', rows: parseCsv(text) }]);
+    if (!r.error) r.source = 'demo';
+    return r;
+  },
+  async load_demo_stock() { return engine!.loadStock(await getText('data/demo_stock.csv')); },
+  load_stock(text: string) { return engine!.loadStock(text); },
+  run(settings: Record<string, unknown>) { progress('Calculating the stock levels…'); return engine!.run(settings); },
+  parts(f: any) { return engine!.parts(f); },
+  part(m: string) { return engine!.part(m); },
+  plan_csv() { return engine!.planCsv(); },
+  analyst(b: any) { if (b?.run) progress('Testing the plan on past months…'); return engine!.analyst(b); },
+};
+
+self.onmessage = async (e: MessageEvent) => {
+  const { id, fn, args } = e.data;
+  try {
+    await ready;
+    if (!api[fn]) throw new Error('Unknown function ' + fn);
+    const result = await api[fn](...(args || []));
+    self.postMessage({ id, result });
+  } catch (err: any) {
+    console.error(err);
+    self.postMessage({ id, error: String(err?.message || err) });
+  }
+};
+ready.then(() => self.postMessage({ type: 'ready' }), (err: any) => self.postMessage({ type: 'failed', error: String(err?.message || err) }));
