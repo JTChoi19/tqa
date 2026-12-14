@@ -85,6 +85,9 @@ details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;f
 .tag.dead{background:var(--red);color:#fff}.tag.slow{background:#fbd5d9;color:#5c0009}.tag.nosale{background:#58595b;color:#fff}.tag.risk{background:#f9dca4;color:#4a3300}
 .tag.late{background:var(--red);color:#fff}.tag.lost{background:#58595b;color:#fff}.tag.due{background:#111;color:#fff}
 :root[data-theme=dark] .tag.due{background:#f2f2f2;color:#111}
+@media print{.top .chips,.role,nav,.btn,.busy,.row{display:none!important}.top{background:none;color:#000;padding:0 0 8px;border-bottom:2px solid #000}.top small{color:#333}
+  main{padding:6px 0;max-width:none}.hero h1{font-size:22px;max-width:none}.hero p{font-size:13px;margin-top:4px}.kpis{margin:8px 0;grid-template-columns:repeat(4,1fr);gap:8px}.kpi{padding:6px 2px 2px}.kpi b{font-size:20px}.kpi span,.kpi i{font-size:11px}.fig{min-height:150px!important;break-inside:avoid}h2.sec{margin:10px 0 4px;font-size:15px}.sub{font-size:11px;margin-bottom:4px}.cards{grid-template-columns:repeat(3,1fr);gap:8px}.card{break-inside:avoid;padding:8px}.card .n{font-size:20px}.card h3{font-size:14px}.card p{font-size:11px}.msg{padding:4px 8px;margin:4px 0;font-size:11px}body{font-size:11px}#ovList li{margin:2px 0}}
+@page{size:A4;margin:12mm}
 .busy{position:fixed;right:16px;bottom:16px;background:#111;color:#fff;padding:12px 18px;border-radius:4px;font-size:14px;display:none;z-index:9;max-width:340px}
 .msg{border-left:4px solid var(--red);background:var(--band);padding:10px 14px;margin:12px 0;font-size:15px}
 .msg.info{border-color:var(--ink)}
@@ -105,6 +108,7 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
   <button role="tab" data-t="parts" data-for="parts">Parts list</button>
   <button role="tab" data-t="dead">Dead stock</button>
   <button role="tab" data-t="ret">Customer retention</button>
+  <button role="tab" data-t="fcheck">Forecast check</button>
   <button role="tab" data-t="load">Load data</button>
   <button role="tab" data-t="settings">Settings</button>
   <button role="tab" data-t="how">How it works</button>
@@ -146,6 +150,9 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
   <div class="fig" id="figSales" style="min-height:280px"></div>
   <h2 class="sec">Where to act</h2>
   <div class="cards" id="ovCards"></div>
+  <h2 class="sec">Summary</h2>
+  <ul id="ovList" style="margin:0;padding-left:20px;max-width:80ch"></ul>
+  <div class="row" style="margin-top:20px"><button class="btn sec" id="printBtn">Print a one-page summary</button><span class="note">Use "Save as PDF" in the print window to get a PDF.</span></div>
   </div>
 </section>
 
@@ -209,6 +216,13 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
       <div><h2 class="sec">Return rate by vehicle model</h2><div class="scroll" id="retModel"></div></div>
       <div><h2 class="sec">By customer type</h2><div class="scroll" id="retType"></div><h2 class="sec">Lost vehicles by model</h2><div class="scroll" id="retLost"></div></div>
     </div>
+    <h2 class="sec">From sale to first service</h2>
+    <div id="vsEmpty"><p class="sub">Load a vehicle sales file (dealer wholesale report or vehicle releases) on the Load data page. The page then shows how many sold vehicles came to the workshop.</p></div>
+    <div id="vsView" hidden>
+      <p class="sub" id="vsSub"></p>
+      <div class="kpis" id="vsKpis"></div>
+      <div class="split"><div><h3>By month of sale</h3><div class="scroll" id="vsMonth"></div></div><div><h3>By model</h3><div class="scroll" id="vsModel"></div><h3 style="margin-top:16px">By payment</h3><div class="scroll" id="vsPay"></div></div></div>
+    </div>
   </div>
   <div data-for="parts">
     <h2 class="sec">Who to call</h2>
@@ -225,6 +239,39 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
     <p class="note" id="retNote"></p>
     <div class="row"><button class="btn" id="dlRet" hidden>Download this list (CSV)</button><button class="btn sec" id="copyRet">Copy this list (CSV)</button><span class="note" id="retCopyNote"></span></div>
   </div>
+  </div>
+</section>
+
+<!-- ============ FORECAST CHECK ============ -->
+<section id="fcheck" hidden>
+  <div class="msg" id="fcEmpty">There is no data yet. Load data on the Load data page, or try the demo data.</div>
+  <div id="fcView" hidden>
+  <div class="hero"><h1 id="fcHead">Check the forecast against real sales.</h1><p id="fcSub">Test the forecast on past months now, or check a saved forecast when newer sales data comes in.</p></div>
+  <div class="row">
+    <label style="flex:0 1 260px">Test: hide the last … months<select id="fcH"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>
+    <button class="btn" id="fcTest">Test on past months</button>
+    <button class="btn sec" id="fcSaved" disabled>Check the saved forecast</button>
+  </div>
+  <p class="note" id="fcSavedNote"></p>
+  <div id="fcRes" hidden>
+    <div class="kpis" id="fcKpis"></div>
+    <div data-for="management">
+      <h2 class="sec">By part group</h2>
+      <p class="sub">Error = units the forecast got wrong, as a share of the units sold. Bias above zero = forecast too high.</p>
+      <div class="scroll" id="fcGroups"></div>
+    </div>
+    <div data-for="parts">
+      <h2 class="sec">Parts that drifted</h2>
+      <p class="sub">Sales were far from the forecast (more than 2 standard deviations). Check these parts before the next order. The list starts with the largest peso difference.</p>
+      <div class="scroll tall"><table class="stack" id="fcTab"></table></div>
+      <p class="note" id="fcNote"></p>
+      <div class="row"><button class="btn" id="dlFc" hidden>Download this list (CSV)</button><button class="btn sec" id="copyFc">Copy this list (CSV)</button><span class="note" id="fcCopyNote"></span></div>
+    </div>
+  </div>
+  <details><summary>Saved forecasts in this browser</summary><div class="note">
+    <p>After each plan from your own data, the page saves the forecast in this browser (not on a server). When you load newer sales data later, "Check the saved forecast" compares it with the new months. The page keeps the last 3 forecasts. Demo data is not saved.</p>
+    <div class="row"><button class="btn sec" id="fcDl">Download the saved forecasts (file)</button><label class="btn sec" style="display:inline-flex;align-items:center;cursor:pointer">Load a forecast file<input type="file" id="fcUp" accept=".json" hidden></label><button class="btn sec" id="fcClear">Delete the saved forecasts</button></div>
+    <p id="fcList"></p></div></details>
   </div>
 </section>
 
@@ -266,9 +313,12 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
       <p class="sub">Add this file to get an order list for this month, a list of parts to clear out, and the pesos in dead stock.</p>
       <div class="drop" id="dropStock"><input type="file" id="fileStock" accept=".csv"></div>
       <div class="row"><button class="btn sec" id="dlTpl" hidden>Download stock file template</button><button class="btn sec" id="copyTpl">Copy stock file template</button><span class="note" id="tplNote"></span></div>
-      <h2 class="sec">3. Or try the demo data</h2>
+      <h2 class="sec">3. Vehicle sales (optional)</h2>
+      <p class="sub">Add the dealer wholesale report or the vehicle releases file (CSV or Excel). The Customer retention page then shows how many sold vehicles came for their first service. The file needs a Frame # (VIN) or a CS No. column, and a date.</p>
+      <div class="drop" id="dropVeh"><input type="file" id="fileVeh" multiple accept=".xlsx,.xls,.csv"></div>
+      <h2 class="sec">4. Or try the demo data</h2>
       <p class="sub">The demo data is fake. It has 190 invented parts (DEMO-0001 to DEMO-0190) and 18 months of invented sales. Some parts stopped selling, so the Dead stock page has examples. It also has 400 invented vehicles with PMS visits for the Customer retention page. Use it to see how the planner works.</p>
-      <div class="row"><button class="btn sec" id="useDemo">Try the demo sales data</button><button class="btn sec" id="useDemoStock">Add the demo stock file</button></div>
+      <div class="row"><button class="btn sec" id="useDemo">Try the demo sales data</button><button class="btn sec" id="useDemoStock">Add the demo stock file</button><button class="btn sec" id="useDemoVeh">Add the demo vehicle sales file</button></div>
       <div id="loadMsg"></div>
     </div>
     <div>
@@ -285,6 +335,7 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
         <tr><td>Customer</td><td>No</td><td>Customer Name</td></tr>
         <tr><td>Material group</td><td>No</td><td>Material Group Desc.</td></tr>
         <tr><td>Vehicle model</td><td>No</td><td>Model Text 1, Vehicle Model</td></tr>
+        <tr><td>Vehicle sales file (optional)</td><td>No</td><td>Frame # or VIN, CS No., ReleaseDate or VSI Date, CarModelName or Model Description, PaymentModeName</td></tr>
         <tr><td>VIN, plate, KM reading, job description</td><td>No</td><td>VIN, Lic. Plate No., KM Reading, Job Description. For the Customer retention page.</td></tr>
       </tbody></table></div>
       <h3 style="margin-top:18px">Stock file columns</h3>
@@ -379,6 +430,9 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
     <p>Next PMS: 1,000 km, then 5,000 km, then every 5,000 km. If the last visit was not a PMS, the next step is the first step above the last KM reading. Due month = last visit + (next step − last KM) ÷ KM per month, but not more than 6 months later. KM per month comes from the vehicle's first and last readings, else the median of the model, else the median of all vehicles.</p>
     <p>Status at the last month of the data: <b>Lost</b> = no visit for 12 months or more. <b>Late</b> = more than 1 month after the due month. <b>Due soon</b> = due from last month to next month. <b>On track</b> = not due yet.</p>
     <p>Return rates count only visits that happened at least 9 months before the end of the data, so each vehicle had time to come back. A vehicle that goes to another workshop counts as not back. Settings has the limits.</p></div></details>
+  <details><summary>Forecast check and sale-to-service rules</summary><div class="note">
+    <p><b>Forecast check.</b> The test hides the last months, makes the forecast from the earlier months (same methods as the plan), and compares it with the hidden months. A saved forecast is compared with the months after its last month. Error = Σ|actual − forecast| ÷ Σ actual (units). Bias = (Σ forecast − Σ actual) ÷ Σ actual. A part drifted when |actual − forecast| per month is more than 2 × σ ÷ √(months) and the difference is 2 units or more.</p>
+    <p><b>From sale to first service.</b> Each sold vehicle is matched to the workshop lines by VIN (Frame #), else by CS number against the plate. A new car often comes in with its CS number as the plate, but cars that already have their real plate are missed, so a CS-only match gives a lower bound. Only sales at least 3 months before the end of the data count.</p></div></details>
   <details><summary>Model formulas</summary><div class="note">
     <p>Expected units short per order cycle: ES = E(D<sub>L+R</sub> − S)⁺ − E(D<sub>L</sub> − S)⁺. Parts ready when asked: β = 1 − ES / μ<sub>R</sub>. Average stock: OH = E(S − D<sub>P</sub>)⁺ + μ<sub>R</sub>/2. Demand is Poisson, or negative binomial when sales vary more.</p>
     <p>Yearly cost per level: C = h·OH + (12/R)·(s·ES + A·π), with h = (r + r<sub>s</sub> + ω)·c, ω = min(ω₀ + ω₁·max(0, l − τ), ω<sub>max</sub>) and s = η·ε + (1 − η)·(m⁺ + ρ·φ·CLV).</p>
@@ -402,7 +456,7 @@ const engine=(t,cls)=>{$('engTxt').textContent='Calculator: '+t;$('engChip').cla
 /* ----------- drawing ----------- */
 function svgBars(el,rows){ // rows: [{label,a,b}]  a=now, b=recommended
   const s=document.createElementNS('http://www.w3.org/2000/svg','svg');$(el).innerHTML='';$(el).appendChild(s);
-  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,lab=Math.min(240,W*.38),bw=W-lab-60,rh=(H-30)/rows.length,mx=Math.max(1,...rows.flatMap(r=>[r.a,r.b]));
+  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,_vb=s.setAttribute('viewBox',`0 0 ${s.clientWidth} ${s.clientHeight}`),lab=Math.min(240,W*.38),bw=W-lab-60,rh=(H-30)/rows.length,mx=Math.max(1,...rows.flatMap(r=>[r.a,r.b]));
     let g=`<g font-size="13" fill="currentColor">`;
     rows.forEach((r,i)=>{const y=10+i*rh;g+=`<text x="0" y="${y+rh*.42}" dominant-baseline="middle">${esc(W<520?r.label.split(' ')[0]:r.label)}</text>`;
       g+=`<rect x="${lab}" y="${y+rh*.12}" width="${bw*r.a/mx}" height="${rh*.3}" fill="#b5b6b8"/><text x="${lab+bw*r.a/mx+6}" y="${y+rh*.27}" dominant-baseline="middle" fill="var(--mut)">${int(r.a)} now</text>`;
@@ -412,7 +466,7 @@ function svgBars(el,rows){ // rows: [{label,a,b}]  a=now, b=recommended
 }
 function svgHistory(el,d){
   const s=document.createElementNS('http://www.w3.org/2000/svg','svg');$(el).innerHTML='';$(el).appendChild(s);
-  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,L=44,B=28,T=10,n=d.fx.length,mx=Math.max(1,...d.y,...d.fy)*1.1,bw=(W-L-10)/n;
+  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,_vb=s.setAttribute('viewBox',`0 0 ${s.clientWidth} ${s.clientHeight}`),L=44,B=28,T=10,n=d.fx.length,mx=Math.max(1,...d.y,...d.fy)*1.1,bw=(W-L-10)/n;
     const Y=v=>T+(H-T-B)*(1-v/mx);let g=`<g font-size="11" fill="currentColor">`;
     [0,.5,1].forEach(f=>{const v=mx*f;g+=`<line x1="${L}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)}" text-anchor="end" dominant-baseline="middle" fill="var(--mut)">${int(v)}</text>`});
     d.y.forEach((v,i)=>{g+=`<rect x="${L+i*bw+bw*.15}" y="${Y(v)}" width="${bw*.7}" height="${Y(0)-Y(v)}" fill="#b5b6b8"><title>${esc(d.x[i])}: ${int(v)}</title></rect>`});
@@ -424,7 +478,7 @@ function svgHistory(el,d){
 function svgScatter(el,p){
   const s=document.createElementNS('http://www.w3.org/2000/svg','svg');$(el).innerHTML='';$(el).appendChild(s);
   const c=k=>p.columns.indexOf(k),col={Smooth:'#111',Erratic:'#58595b',Intermittent:'#eb0a1e',Lumpy:'#f39aa3',Sparse:'#b5b6b8'};
-  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,L=40,B=34,lx=v=>Math.log10(Math.max(v,1)),ly=v=>Math.log10(Math.max(v,1e-3));
+  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,_vb=s.setAttribute('viewBox',`0 0 ${s.clientWidth} ${s.clientHeight}`),L=40,B=34,lx=v=>Math.log10(Math.max(v,1)),ly=v=>Math.log10(Math.max(v,1e-3));
     const X=v=>L+(W-L-10)*(lx(v)-0)/(lx(30)),Y=v=>10+(H-10-B)*(1-(ly(v)+3)/(ly(30)+3));
     let g=`<g font-size="11" fill="currentColor">`;
     p.data.forEach(r=>{g+=`<circle cx="${X(r[c('ADI')])}" cy="${Y(r[c('CV2')])}" r="2.5" fill="${col[r[c('pattern')]]||'#888'}" fill-opacity=".55"/>`});
@@ -435,7 +489,7 @@ function svgScatter(el,p){
 }
 function svgHBars(el,rows,unit){ // rows: [{label,v,red}]
   const s=document.createElementNS('http://www.w3.org/2000/svg','svg');$(el).innerHTML='';$(el).appendChild(s);
-  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,lab=Math.min(170,W*.3),bw=W-lab-120,rh=(H-10)/rows.length,mx=Math.max(1,...rows.map(r=>r.v));
+  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,_vb=s.setAttribute('viewBox',`0 0 ${s.clientWidth} ${s.clientHeight}`),lab=Math.min(170,W*.3),bw=W-lab-120,rh=(H-10)/rows.length,mx=Math.max(1,...rows.map(r=>r.v));
     let g=`<g font-size="13" fill="currentColor">`;
     rows.forEach((r,i)=>{const y=5+i*rh,w=bw*r.v/mx;g+=`<text x="0" y="${y+rh/2}" dominant-baseline="middle">${esc(r.label)}</text>`;
       g+=`<rect x="${lab}" y="${y+rh*.2}" width="${w}" height="${rh*.6}" fill="${r.red?'#eb0a1e':'#b5b6b8'}"><title>${esc(r.label)}: ${esc(unit(r.v))}</title></rect><text x="${lab+w+6}" y="${y+rh/2}" dominant-baseline="middle">${esc(unit(r.v))}</text>`});
@@ -445,7 +499,7 @@ function svgHBars(el,rows,unit){ // rows: [{label,v,red}]
 function svgSales(el,o){
   const s=document.createElementNS('http://www.w3.org/2000/svg','svg');$(el).innerHTML='';$(el).appendChild(s);
   const gp=o.revenue.map((v,i)=>v-o.cost[i]);
-  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,L=58,B=28,T=10,n=o.months.length,mx=Math.max(1,...o.revenue)*1.1,bw=(W-L-10)/n;
+  const draw=()=>{if(s.clientWidth<80||s.clientHeight<80)return;const W=s.clientWidth,H=s.clientHeight,_vb=s.setAttribute('viewBox',`0 0 ${s.clientWidth} ${s.clientHeight}`),L=58,B=28,T=10,n=o.months.length,mx=Math.max(1,...o.revenue)*1.1,bw=(W-L-10)/n;
     const Y=v=>T+(H-T-B)*(1-Math.max(v,0)/mx);let g=`<g font-size="11" fill="currentColor">`;
     [0,.5,1].forEach(f=>{const v=mx*f;g+=`<line x1="${L}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)}" text-anchor="end" dominant-baseline="middle" fill="var(--mut)">${pesoM(v)}</text>`});
     o.revenue.forEach((v,i)=>{g+=`<rect x="${L+i*bw+bw*.15}" y="${Y(v)}" width="${bw*.7}" height="${Y(0)-Y(v)}" fill="#b5b6b8"><title>${esc(o.months[i])}: sales ${pesoM(v)}, gross profit ${pesoM(gp[i])}</title></rect>`});
@@ -517,6 +571,14 @@ function renderOverview(){
     <div class="card more"><h3>Change stock levels</h3><div class="n">${int(RUN.headline.lines_rec)}</div><p>Part lines to keep on the shelf. Now: ${int(RUN.headline.lines_now)}. Parts ready when a customer asks: ${pct(RUN.headline.ready_rec)}.</p><button class="btn link" data-go="decisions">Show stock decisions</button></div>`
     +(RET&&RET.has_vehicles?`<div class="card start"><h3>Win back service customers</h3><div class="n">${int(RET.counts['Late']+RET.counts['Lost'])}</div><p>Vehicles late for PMS (${int(RET.counts['Late'])}) or lost (${int(RET.counts['Lost'])}).</p><button class="btn link" data-go="ret">Show customer retention</button></div>`:'');
   document.querySelectorAll('#ovCards [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+  const li=[];
+  li.push(`Stock: keep ${int(RUN.headline.lines_rec)} part lines on the shelf (now ${int(RUN.headline.lines_now)}). Parts ready when a customer asks: ${pct(RUN.headline.ready_rec)} with the plan, ${pct(RUN.headline.ready_now)} now.`);
+  if(d)li.push(d.has_on_hand?`Dead stock: ${peso(d.stuck_value)} in ${int(d.stuck_parts)} part lines that do not sell. ${peso(d.free_value)} can be cleared. ${int(d.at_risk)} more parts are at risk.`:`Dead stock: ${int(d.stuck_parts)} part lines did not sell for ${d.settings.slow_months} months or more. ${int(d.at_risk)} more are at risk.`);
+  if(RET&&RET.has_vehicles){const s1=RET.steps.find(x=>x.step===1000);li.push(`Service retention: ${s1?pct(s1.rate)+' of vehicles came back after the 1,000 km check-up. ':''}${int(RET.counts['Late'])} vehicles are late for PMS and ${int(RET.counts['Lost'])} are lost.`)}
+  if(VEH)li.push(`From sale to first service: ${pct(VEH.any)} of sold vehicles came to the workshop (lower bound).`);
+  if(FCC&&FCC.ok)li.push(`Forecast check (${FCC.months.join(', ')}): the forecast missed ${pct(FCC.error)} of the units sold. ${int(FCC.drift_count)} parts drifted.`);
+  li.push(`Data: ${o.months[0]} to ${o.months.at(-1)}.${SOURCE==='demo'?' Fake demo data.':''}`);
+  $('ovList').innerHTML=li.map(x=>`<li>${esc(x)}</li>`).join('');
 }
 
 /* ----------- dead stock ----------- */
@@ -612,6 +674,56 @@ async function loadRet(){if(!LIVE||!RUN||!RET?.has_vehicles)return;const o=await
   $('retNote').textContent=o.total>300?`${int(o.total)} vehicles. The list shows the first 300. The CSV has all of them.`:`${int(o.total)} vehicles.`}
 async function refreshRet(){if(!LIVE||!RUN)return;const r=await call('ret',retSettings());if(!r)return;RET=r;renderRet();await loadRet()}
 
+/* ----------- sale to first service ----------- */
+let VEH=null;
+async function refreshVeh(){if(!LIVE||!RUN)return;VEH=await call('vehicles',{});renderVeh()}
+function renderVeh(){
+  const v=VEH;$('vsEmpty').hidden=!!v;$('vsView').hidden=!v;if(!v)return;
+  $('vsSub').textContent=`${int(v.sold)} sold vehicles in the file. Match: ${v.method}. ${int(v.matched_vin)} matched by VIN and ${int(v.matched_cs)} by CS number. Only sales at least ${v.min_months} months before ${v.data_end} count (${int(v.judged)} vehicles).${v.lower_bound?' The file has no VIN, so the rates are a lower bound.':' Cars that come in with a new plate and no VIN on the line are missed, so the rates are a lower bound.'}`;
+  $('vsKpis').innerHTML=[['Came to the workshop',pct(v.any),'Any visit after the sale'],['Came for the 1,000 km check-up',pct(v.k1),'After the sale'],
+    ['Months from sale to first visit',v.months_to_first==null?'—':int(v.months_to_first),'Median']].map(([l,x,t])=>`<div class="kpi"><span>${esc(l)}</span><b>${esc(x)}</b><i>${esc(t)}</i></div>`).join('');
+  const fm=(c,x)=>c.includes('%')?pct(x):int(x),rows=a=>a.map(x=>[x.group,x.sold,x.any,x.k1]);
+  table('vsMonth',{columns:['Month of sale','Sold','Came back %','1,000 km %'],data:rows(v.by_month)},fm);
+  table('vsModel',{columns:['Model','Sold','Came back %','1,000 km %'],data:rows(v.by_model)},fm);
+  table('vsPay',{columns:['Payment','Sold','Came back %','1,000 km %'],data:rows(v.by_payment)},fm);
+}
+async function loadVeh(files){if(!files.length||!LIVE)return;
+  const data=[];for(const f of files)data.push({name:f.name,data:await f.arrayBuffer()});
+  busy(true,'Reading the vehicle sales file…');let r=null;
+  try{r=await ask('load_vehicles',[data],data.map(d=>d.data))}catch(e){loadMsg('Error: '+esc(String(e&&e.message||e).slice(-300)))}finally{busy(false)}
+  if(!r)return;if(r.error){loadMsg(esc(r.error));return}
+  loadMsg(`Vehicle sales: ${int(r.vehicles)} vehicles read. ${r.has_vin?'The file has a VIN (Frame #) column.':'The file has no VIN column, so the page matches by CS number only.'} See Customer retention.`,true);
+  await refreshVeh();renderReady(window.CAPS);renderOverview()}
+
+/* ----------- forecast check ----------- */
+const FCKEY='tqa_forecasts_v1';let FCLAST=null,DATA_END='';
+const fcStore=()=>{try{return JSON.parse(localStorage.getItem(FCKEY)||'[]')}catch(e){return[]}};
+const fcPut=a=>{try{localStorage.setItem(FCKEY,JSON.stringify(a));return true}catch(e){return false}};
+function fcUsable(){return fcStore().filter(x=>x.end<DATA_END).sort((a,b)=>a.end<b.end?1:-1)[0]||null}
+function fcRefreshNote(){const st=fcStore(),u=fcUsable();
+  $('fcSaved').disabled=!u;
+  $('fcSavedNote').textContent=u?`Saved forecast from data up to ${u.end} (saved ${u.saved_at}). The data now runs to ${DATA_END}, so it can be checked.`:st.length?`Saved forecasts: data up to ${st.map(x=>x.end).join(', ')}. Load newer sales data to check them.`:'No forecast is saved in this browser yet. The page saves one after each plan from your own data.';
+  $('fcList').textContent=st.length?'Saved: '+st.map(x=>`data up to ${x.end} (${int(x.parts.length)} parts, saved ${x.saved_at})`).join('; ')+'.':'Nothing is saved.'}
+async function fcAutoSave(){if(SOURCE!=='upload')return;const snap=await call('forecast_snapshot','Saved after the plan');if(!snap)return;
+  const a=fcStore().filter(x=>x.end!==snap.end);a.push(snap);a.sort((x,y)=>x.end<y.end?-1:1);while(a.length>3)a.shift();
+  if(!fcPut(a)){while(a.length>1&&!fcPut(a.slice(1)))a.shift()}fcRefreshNote()}
+let FCC=null;
+async function fcRun(snap,h){const c=await call('forecast_check',snap,h);if(!c)return;FCLAST={snap,h};FCC=c;renderFc(c);renderOverview()}
+function renderFc(c){
+  $('fcRes').hidden=!c.ok;
+  if(!c.ok){$('fcHead').textContent='The forecast cannot be checked yet.';$('fcSub').textContent=c.why||'';return}
+  const off=Math.round((c.error??0)*100);
+  $('fcHead').textContent=`The forecast missed ${off}% of the units sold.`;
+  $('fcSub').textContent=`${c.label||'Saved forecast'}. Compared with ${c.months.join(', ')}. ${c.bias>0.05?`The forecast was ${pct(c.bias)} too high in total.`:c.bias<-0.05?`The forecast was ${pct(-c.bias)} too low in total.`:'In total, the forecast was close (bias less than 5%).'} ${int(c.drift_count)} parts drifted.`;
+  $('fcKpis').innerHTML=[['Error (units wrong ÷ units sold)',pct(c.error),`${int(c.actual_units)} units sold`],['Bias (forecast − sold)',c.bias==null?'—':(c.bias>0?'+':'')+pct(c.bias),c.bias>0?'Forecast too high':'Forecast too low'],
+    ['Parts in the normal range',pct(c.in_band),`${int(c.parts)} parts checked`],['Parts that drifted',int(c.drift_count),`${int(c.more)} sell more, ${int(c.less)} sell less`,1]]
+    .map(([l,x,t,w])=>`<div class="kpi${w?' warn':''}"><span>${esc(l)}</span><b>${esc(x)}</b><i>${esc(t)}</i></div>`).join('');
+  table('fcGroups',{columns:['Part group','Parts','Forecast units','Units sold','Error %','Bias %'],data:c.groups.map(g=>[g.group,g.parts,g.forecast,g.actual,g.error,g.bias])},(k,x)=>k.includes('%')?pct(x):int(x));
+  const t=c.drift,i=k=>t.columns.indexOf(k);
+  $('fcTab').innerHTML=`<thead><tr><th>Part number</th><th>Name</th><th>Group</th><th>Forecast / month</th><th>Sold / month</th><th>Direction</th><th>Peso difference</th></tr></thead><tbody>${t.data.map(r=>`<tr><td style="white-space:nowrap">${esc(r[0])}</td><td>${esc(r[i('description')])}</td><td>${esc(r[i('group')])}</td><td class="n">${(r[i('forecast_per_month')]??0).toFixed(1)}</td><td class="n"><b>${(r[i('actual_per_month')]??0).toFixed(1)}</b></td><td><span class="tag ${r[i('difference_per_month')]>0?'more':'less'}">${esc(r[i('direction')])}</span></td><td class="n">${peso(r[i('value_of_difference')])}</td></tr>`).join('')}</tbody>`;
+  $('fcNote').textContent=c.drift_count>300?`${int(c.drift_count)} parts. The list shows the first 300. The CSV has all of them.`:`${int(c.drift_count)} parts.`;
+}
+
 /* ----------- parts ----------- */
 let PARTS=null;
 function renderParts(o){
@@ -649,6 +761,7 @@ function renderReady(caps,src){
     [caps.months>=6,'Find slow and dead stock',caps.months>12?'':caps.months>=6?'Dead stock needs more than 12 months.':'Needs 6 months or more.'],
     [!!RUN?.has_stock,'Pesos in dead stock',RUN?.has_stock?'':'Load stock on hand.'],
     [caps.has_vehicle,'Find parts for models that leave the fleet',caps.has_vehicle?'':'No vehicle model column.'],
+    [!!VEH,'From sale to first service',VEH?`${int(VEH.sold)} sold vehicles.`:'Load a vehicle sales file (optional).'],
     [!!RET?.has_vehicles,'Follow vehicles for PMS (customer retention)',RET?.has_vehicles?`${int(RET.vehicles)} vehicles.`:'Needs VIN, KM reading and job description columns.']];
   $('readyList').innerHTML=it.map(([ok,t,n])=>`<li><span class="${ok?'ok':'no'}">${ok?'✓':'✗'}</span> ${esc(t)}${n?` <span class="note">${esc(n)}</span>`:''}</li>`).join('');
 }
@@ -665,7 +778,8 @@ function settings(){const o={};
   document.querySelectorAll('#settings [id^=pct_]').forEach(e=>o[e.id.slice(4)]=+e.value/100);
   o.omega_max=0.5;return o}
 async function runAll(){const r=await call('run',settings());if(!r)return;if(r.error){loadMsg(esc(r.error));return}
-  renderRun(r);renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();OV=await call('overview');renderOverview();await loadParts();ANALYST=false}
+  renderRun(r);renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();await refreshVeh();OV=await call('overview');renderOverview();
+  $('fcEmpty').hidden=true;$('fcView').hidden=false;fcRefreshNote();if(!FCLAST)await fcRun(null,+$('fcH').value);await fcAutoSave();await loadParts();ANALYST=false}
 async function loadParts(){
   const f={action:$('fAction').value,group:$('fGroup').value,q:$('fQ').value,list:$('fList').value};
   if(!LIVE||!RUN)return;
@@ -685,7 +799,7 @@ async function renderHow(run){
   svgScatter('figScatter',a.points);
 }
 
-const LOCKED='#load input[type=file],#useDemo,#useDemoStock,#emptyDemo,#apply,#runBt';
+const LOCKED='#load input[type=file],#useDemo,#useDemoStock,#useDemoVeh,#emptyDemo,#apply,#runBt';
 function boot(){
   renderReady(null);
   document.querySelectorAll(LOCKED).forEach(b=>b.disabled=true);
@@ -718,7 +832,20 @@ const go=t=>{document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==t);try{history.replaceState(null,'','#'+t)}catch(e){}
   if(t==='how'&&LIVE&&!ANALYST){ANALYST=true;renderHow(false)}};
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.t));
-{const h=location.hash.slice(1);setRole(ROLE,false);if(['overview','decisions','parts','dead','ret','load','settings','how'].includes(h)&&!document.querySelector(`#tabs button[data-t=${h}]`).hidden)go(h);else setRole(ROLE,true)}
+{const h=location.hash.slice(1);setRole(ROLE,false);if(['overview','decisions','parts','dead','ret','fcheck','load','settings','how'].includes(h)&&!document.querySelector(`#tabs button[data-t=${h}]`).hidden)go(h);else setRole(ROLE,true)}
+$('printBtn').onclick=()=>window.print();
+$('fileVeh').onchange=e=>loadVeh([...e.target.files]);
+$('useDemoVeh').onclick=async()=>{if(SOURCE!=='demo'&&!(await loadDemo()))return;const r=await call('load_demo_vehicles');if(!r||r.error)return;
+  await refreshVeh();renderReady(window.CAPS);renderOverview();loadMsg(`The demo vehicle sales file is loaded: ${int(r.vehicles)} fake vehicles. See Customer retention.`,true)};
+$('fcTest').onclick=()=>fcRun(null,+$('fcH').value);
+$('fcSaved').onclick=()=>{const u=fcUsable();if(u)fcRun(u,0)};
+$('dlFc').onclick=()=>{if(!FCLAST)return;call('forecast_csv',FCLAST.snap,FCLAST.h).then(t=>t!=null&&download(t,`tqa_forecast_drift_${new Date().toISOString().slice(0,10)}.csv`,'fcCopyNote','List downloaded.',true))};
+$('copyFc').onclick=()=>{if(!FCLAST)return;call('forecast_csv',FCLAST.snap,FCLAST.h).then(t=>t!=null&&copy(t,'fcCopyNote','List copied. Paste it into Excel.'))};
+$('fcDl').onclick=()=>{const a=fcStore();if(!a.length){$('fcList').textContent='Nothing is saved.';return}
+  try{const u=URL.createObjectURL(new Blob([JSON.stringify(a)],{type:'application/json'}));const x=document.createElement('a');x.href=u;x.download='tqa_saved_forecasts.json';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){$('fcList').textContent='The browser blocked the download.'}};
+$('fcUp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const a=JSON.parse(await f.text());const ok=Array.isArray(a)&&a.every(x=>x&&typeof x.end==='string'&&Array.isArray(x.parts));
+  if(!ok)throw new Error('bad');const m=fcStore().filter(x=>!a.some(y=>y.end===x.end)).concat(a).sort((x,y)=>x.end<y.end?-1:1).slice(-3);fcPut(m);fcRefreshNote()}catch(err){$('fcList').textContent='This file is not a saved forecast file from this page.'}};
+$('fcClear').onclick=()=>{try{localStorage.removeItem(FCKEY)}catch(e){}fcRefreshNote()};
 $('rGo').onclick=loadRet;$('rQ').onkeydown=e=>{if(e.key==='Enter')loadRet()};
 $('dlRet').onclick=()=>{if(!LIVE||!RUN){$('retCopyNote').textContent='Load data first.';return}
   call('ret_csv',retFilter(),retSettings()).then(t=>t!=null&&download(t,`tqa_pms_followup_${new Date().toISOString().slice(0,10)}.csv`,'retCopyNote','List downloaded.',true))};
@@ -740,7 +867,7 @@ async function loadSales(files){
   try{r=await ask('load_upload',[data],data.map(d=>d.data))}catch(e){console.error(e);loadMsg('Error: '+esc(String(e&&e.message||e).slice(-300)))}finally{busy(false)}
   if(!r)return;
   if(r.error){loadMsg(esc(r.error));return}
-  SOURCE='upload';$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent=`Data: ${files.length} file(s), ${r.audit.months[0]} to ${r.audit.months.at(-1)}`;
+  SOURCE='upload';DATA_END=r.audit.months.at(-1);FCLAST=null;FCC=null;$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent=`Data: ${files.length} file(s), ${r.audit.months[0]} to ${r.audit.months.at(-1)}`;
   $('audit').innerHTML=auditHtml(r.audit);
   loadMsg(`Loaded ${int(r.audit.clean_lines)} sales lines for ${int(r.audit.parts)} parts, ${r.caps.months} months. The decisions are updated.`,true);
   await runAll();renderReady(r.caps);
@@ -749,11 +876,11 @@ $('fileSales').onchange=e=>loadSales([...e.target.files]);
 $('fileStock').onchange=async e=>{const f=e.target.files[0];if(!f||!LIVE)return;const r=await call('load_stock',await f.text());if(!r)return;
   if(r.error){loadMsg(esc(r.error));return}
   loadMsg(`Stock file: ${int(r.rows)} parts. ${int(r.matched)} match the sales data. ${int(r.unmatched)} have no sales in the data.`,true);await runAll();renderReady(window.CAPS)};
-for(const [z,inp] of [['dropSales','fileSales'],['dropStock','fileStock']]){const d=$(z);
+for(const [z,inp] of [['dropSales','fileSales'],['dropStock','fileStock'],['dropVeh','fileVeh']]){const d=$(z);
   d.ondragover=e=>{e.preventDefault();d.classList.add('hot')};d.ondragleave=()=>d.classList.remove('hot');
-  d.ondrop=e=>{e.preventDefault();d.classList.remove('hot');if(inp==='fileSales')loadSales([...e.dataTransfer.files]);else{const dt=new DataTransfer();dt.items.add(e.dataTransfer.files[0]);$(inp).files=dt.files;$(inp).onchange({target:$(inp)})}}}
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('hot');if(inp==='fileSales')loadSales([...e.dataTransfer.files]);else if(inp==='fileVeh')loadVeh([...e.dataTransfer.files]);else{const dt=new DataTransfer();dt.items.add(e.dataTransfer.files[0]);$(inp).files=dt.files;$(inp).onchange({target:$(inp)})}}}
 async function loadDemo(){const r=await call('load_demo');if(!r)return false;if(r.error){loadMsg(esc(r.error));return false}
-  SOURCE='demo';$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent='Data: fake demo, Jan 2024 to Jun 2025';$('audit').innerHTML=auditHtml(r.audit);
+  SOURCE='demo';DATA_END=r.audit.months.at(-1);FCLAST=null;FCC=null;$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent='Data: fake demo, Jan 2024 to Jun 2025';$('audit').innerHTML=auditHtml(r.audit);
   await runAll();renderReady(r.caps);loadMsg('The demo data is loaded. It is fake data. The decisions are updated.',true);return true}
 $('useDemo').onclick=loadDemo;
 $('emptyDemo').onclick=async()=>{if(await loadDemo())go('decisions')};
@@ -769,7 +896,7 @@ const CAN_DOWNLOAD=(()=>{try{return window.self===window.top}catch(e){return fal
 const download=(text,name,el,msg,bom)=>{try{const u=URL.createObjectURL(new Blob([(bom?'\ufeff':'')+text],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$(el).textContent=msg}
   catch(e){$(el).textContent='The browser blocked the download. Use the copy button.'}};
-if(CAN_DOWNLOAD){$('dlCsv').hidden=false;$('dlTpl').hidden=false;$('dlDead').hidden=false;$('dlRet').hidden=false}
+if(CAN_DOWNLOAD){$('dlCsv').hidden=false;$('dlTpl').hidden=false;$('dlDead').hidden=false;$('dlRet').hidden=false;$('dlFc').hidden=false}
 $('dlTpl').onclick=()=>download(TPL,'stock_template.csv','tplNote','Template downloaded. Open it in Excel, add your parts, and save as CSV.');
 $('dlCsv').onclick=()=>{if(!LIVE||!RUN){$('copyNote').textContent='Load data first.';return}
   call('plan_csv').then(t=>t!=null&&download(t,`tqa_stock_plan_${new Date().toISOString().slice(0,10)}.csv`,'copyNote','List downloaded.',true))};

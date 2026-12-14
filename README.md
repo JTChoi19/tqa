@@ -7,7 +7,10 @@ and uses a MILP to select the stock level for each part. The Stock decisions pag
 which parts to stop stocking, keep less of, keep more of, or start stocking. The Dead stock page lists
 the parts that do not sell, the pesos on the shelf, and what to do with each part. The Customer retention
 page follows each vehicle (VIN) on the workshop lines: who comes back for the next PMS, and who is due, late
-or lost. It shows plates and models, not customer names.
+or lost. It shows plates and models, not customer names. With an optional vehicle sales file, it also shows how
+many sold vehicles came for their first service. The Forecast check page compares the forecast with real sales
+(a test on past months, or a forecast saved in the browser after an earlier upload). The Overview prints as a
+one-page summary.
 
 A switch at the top selects the view. **Management** shows an overview (parts sales, gross profit, dead
 stock), the stock decisions and a dead stock summary. **Parts team** shows the stock decisions, the full
@@ -72,6 +75,8 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/simulation.ts` | Inventory replay for the test on past months. |
 | `src/fleet.ts` | Fleet-customer weight (φ). |
 | `src/retention.ts` | Customer retention: vehicles (VIN) and PMS visits from the workshop lines, return rates, due and late list. |
+| `src/forecastcheck.ts` | Forecast check: saved or test forecast against the sales of later months, parts that drifted. |
+| `src/vehsales.ts` | Optional vehicle sales file (wholesale or releases): from sale to first service. |
 | `src/deadstock.ts` | Dead and slow stock: status per part, stock value, suggested action, vehicle models that leave the fleet. |
 | `src/util.ts` | CSV reader, date reader, rounding and other helpers. |
 
@@ -79,7 +84,8 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 
 The demo data is invented. The part numbers start with `DEMO-`, every part name ends with "(demo)",
 and the customers, prices and costs are made up. Its results say nothing about TQA. To make it again,
-run `python tools/make_demo.py` (it writes `demo/` and `docs/data/`).
+run `python tools/make_demo.py` (it writes `demo/` and `docs/data/`). `demo_vehicle_sales.csv` is a fake
+vehicle sales file for the "From sale to first service" section.
 
 Do not add any real PRS export to the repository.
 

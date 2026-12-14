@@ -117,7 +117,7 @@ unit_cost = (sales[sales["Order Quantity"] > 0].groupby("Material")["Purchased C
              / sales[sales["Order Quantity"] > 0].groupby("Material")["Order Quantity"].sum())
 PMS_PARTS = ["DEMO-0030", "DEMO-0009"]          # "Oil filter E (demo)", "Engine oil 4L J (demo)"
 pms_names = sales.drop_duplicates("Material").set_index("Material")["Material Description"]
-ws_rows = []
+ws_rows, ws_vehicles = [], []
 for v in range(400):
     vin, plate = f"DEMOVIN{v + 1:07d}", f"DEM{1001 + v}"
     model = MODELS[int(rng3.integers(len(MODELS)))]
@@ -126,6 +126,7 @@ for v in range(400):
     rate = float(rng3.lognormal(np.log(1100), 0.4))           # km per month
     keep = 0.80 if fleet else 0.68                             # chance to come back for the next PMS
     t, step = int(rng3.integers(0, len(MONTHS) - 2)), 1000
+    ws_vehicles.append((vin, model, t, fleet))
     while t < len(MONTHS):
         km = int(step * float(rng3.uniform(0.95, 1.08)))
         per = MONTHS[t]
@@ -151,6 +152,22 @@ for c in ["VIN", "Lic. Plate No.", "Job Description"]:
     sales[c] = sales[c].fillna("")
 sales["KM Reading"] = sales["KM Reading"].astype("Int64")
 
+# Vehicle sales file (for "From sale to first service"). The 400 workshop vehicles were sold 0 to 1 month before
+# their first visit. 160 more fake vehicles were sold but never came to the workshop.
+rng4 = np.random.default_rng(13)
+veh = []
+for vin, model, t, fleet in ws_vehicles:
+    veh.append((vin, model, max(0, t - int(rng4.integers(0, 2))), fleet))
+for k in range(160):
+    veh.append((f"DEMOVIN9{k + 1:06d}", MODELS[int(rng4.integers(len(MODELS)))], int(rng4.integers(0, len(MONTHS))), rng4.random() < 0.2))
+vs_rows = []
+for n_, (vin, model, t, fleet) in enumerate(sorted(veh, key=lambda x: (x[2], x[0]))):
+    per = MONTHS[t]
+    pay = "Corp. PO" if fleet else ["Cash", "Financing", "Financing", "Bank PO"][int(rng4.integers(4))]
+    vs_rows.append({"ReleaseDate": f"{per.month}/{int(rng4.integers(1, 28))}/{per.year}", "CsNo": f"DC{n_ + 1:04d}",
+                    "Frame #": vin, "CarModelName": f"{model} (demo)", "PaymentModeName": pay})
+VEH = pd.DataFrame(vs_rows)
+
 # material group (no random numbers, so the parts above stay the same)
 GROUPS = {"filter": "Filters (demo)", "oil": "Oils and fluids (demo)", "coolant": "Oils and fluids (demo)",
           "brake": "Brake parts (demo)", "bulb": "Electrical (demo)", "fuse": "Electrical (demo)", "relay": "Electrical (demo)",
@@ -160,6 +177,7 @@ sales["Material Group Desc."] = [next((g for k, g in GROUPS.items() if k in d.lo
                                  for d in sales["Material Description"]]
 OUT.mkdir(exist_ok=True)
 sales.to_csv(OUT / "demo_sales.csv", index=False)
+VEH.to_csv(OUT / "demo_vehicle_sales.csv", index=False)
 
 stock = pd.DataFrame(parts, columns=["material", "unit_cost", "on_hand"])
 stock["on_order"] = 0
@@ -175,6 +193,6 @@ stock[["material", "on_hand", "on_order", "lead_time", "critical", "pack_size", 
 # the browser version (docs/) loads its own copy
 WEB = OUT.parent / "docs" / "data"
 if WEB.exists():
-    for f in ["demo_sales.csv", "demo_stock.csv"]:
+    for f in ["demo_sales.csv", "demo_stock.csv", "demo_vehicle_sales.csv"]:
         (WEB / f).write_bytes((OUT / f).read_bytes())
 print(len(sales), "sales lines,", len(stock), "parts")
