@@ -6,6 +6,7 @@ import { applyCap, buildCandidates, evaluateLevels, makeParams, solve, type Inp,
 import { build as buildRec, classify, reason, GROUP_NAMES, type PlanT } from './recommend';
 import { compare } from './simulation';
 import { partPhi } from './fleet';
+import { retention, retList, RET_COLS, type RetResult } from './retention';
 import { deadStock, deadSummary, deadList, DEAD_CSV_COLS, type DeadResult } from './deadstock';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
@@ -33,7 +34,7 @@ export class Engine {
     try { d = buildFromTables(tables); } catch (e: any) { return { error: String(e.message || e) }; }
     const caps = d.capabilities;
     const phi = caps.has_customer ? partPhi(d.lines, d.monthly) : new Float64Array(d.monthly.parts.length);
-    this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null };
+    this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null, ret: null };
     return { caps, audit: d.audit, source: 'upload' };
   }
 
@@ -237,6 +238,28 @@ export class Engine {
 
   deadCsv(f: { status?: string; group?: string; q?: string; way?: string } = {}, s: Record<string, any> = {}): string {
     return toCsv(DEAD_CSV_COLS.map(c => c[0]), deadList(this.deadRes(s), f).rows.map(r => DEAD_CSV_COLS.map(([, k]) => (r as any)[k])));
+  }
+
+  // ---- customer retention (PMS returns) ----
+  private retRes(s: Record<string, any> = {}): RetResult {
+    const ST = this.st, key = JSON.stringify(s);
+    if (!ST.ret || ST.retKey !== key) { ST.ret = retention(ST.lines, s); ST.retKey = key; }
+    return ST.ret;
+  }
+
+  ret(s: Record<string, any> = {}) {
+    const { rows, ...r } = this.retRes(s) as any;
+    r.models = [...new Set((rows as any[]).map(x => x.model).filter(Boolean))].sort(cmpStr);
+    return r;
+  }
+
+  retParts(f: Record<string, string> = {}, s: Record<string, any> = {}) {
+    const l = retList(this.retRes(s), f);
+    return { total: l.total, rows: split(RET_COLS.map(c => c[0]), l.rows.slice(0, 300).map(r => RET_COLS.map(([, k]) => r[k]))) };
+  }
+
+  retCsv(f: Record<string, string> = {}, s: Record<string, any> = {}): string {
+    return toCsv(RET_COLS.map(c => c[0]), retList(this.retRes(s), f).rows.map(r => RET_COLS.map(([, k]) => r[k])));
   }
 
   /** Management overview: parts sales and gross profit by month. */

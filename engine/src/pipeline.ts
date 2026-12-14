@@ -43,7 +43,9 @@ export const REQUIRED_HELP = "Each file needs a part number column (for example 
 
 /** Only the canonical columns the planner uses later. */
 const USED = ['invoice_date', 'period_col', 'billing_date', 'customer_code', 'customer_name', 'material', 'material_desc',
-  'material_group_desc', 'qty', 'net_sales', 'cost', 'cancel_flag', 'model_text'] as const;
+  'material_group_desc', 'qty', 'net_sales', 'cost', 'cancel_flag', 'model_text',
+  // vehicle fields for the retention page (not used by the planner)
+  'vin', 'plate', 'km', 'job_desc', 'order_type'] as const;
 type Col = typeof USED[number];
 
 interface Frame { n: number; cols: Record<Col, Cell[]>; file: string; sheet: string; sheetPeriod: number[] }
@@ -109,6 +111,8 @@ export interface Lines {
   period: Int32Array; material: string[]; material_desc: Cell[]; material_group_desc: Cell[];
   qty: Float64Array; revenue: Float64Array; cost: Float64Array;
   customer_code: Cell[]; customer_name: Cell[]; vehicle_model: string[]; vehicle_family: string[];
+  /** Month of the invoice date (else the sheet month), and the vehicle fields. Used by retention only. */
+  visit_period: Int32Array; vin: Cell[]; plate: Cell[]; km: Float64Array; job_desc: Cell[]; order_type: Cell[];
 }
 export interface Monthly { parts: string[]; periods: number[]; T: number; X: Float64Array }
 export interface Master {
@@ -221,6 +225,10 @@ function cleanLines(frames: Frame[]): { lines: Lines; audit: Record<string, any>
     customer_code: rows.map(r => r.f.cols.customer_code[r.i]),
     customer_name: rows.map(r => r.f.cols.customer_name[r.i]),
     vehicle_model: [], vehicle_family: [],
+    visit_period: Int32Array.from(rows, (r, j) => (Number.isNaN(r.date) ? period[j] : r.date)),
+    vin: rows.map(r => r.f.cols.vin[r.i]), plate: rows.map(r => r.f.cols.plate[r.i]),
+    km: Float64Array.from(rows, r => toNum(r.f.cols.km[r.i])),
+    job_desc: rows.map(r => r.f.cols.job_desc[r.i]), order_type: rows.map(r => r.f.cols.order_type[r.i]),
   };
   rows.forEach((r, j) => {
     const q = toNum(r.f.cols.qty[r.i]);

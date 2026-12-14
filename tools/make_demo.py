@@ -110,6 +110,47 @@ for k in range(30):
     salvage = round(cost * float(rng2.uniform(0.05, 0.3)), 2) if k % 2 == 0 else ""
     dead_stock.append((mat, cost, int(rng2.integers(2, 25)), salvage))
 sales = pd.concat([sales, pd.DataFrame(dead_rows)]).sort_values(["Invoice Creation Date", "Material"], kind="stable")
+# Workshop PMS visits (added for the customer retention page). Fake vehicles DEMOVIN0000001.., plates DEM1001..
+# A third random stream keeps all rows above unchanged. Each PMS visit sells one oil filter and one engine oil.
+rng3 = np.random.default_rng(11)
+unit_cost = (sales[sales["Order Quantity"] > 0].groupby("Material")["Purchased Cost (w/o VAT)"].sum()
+             / sales[sales["Order Quantity"] > 0].groupby("Material")["Order Quantity"].sum())
+PMS_PARTS = ["DEMO-0030", "DEMO-0009"]          # "Oil filter E (demo)", "Engine oil 4L J (demo)"
+pms_names = sales.drop_duplicates("Material").set_index("Material")["Material Description"]
+ws_rows = []
+for v in range(400):
+    vin, plate = f"DEMOVIN{v + 1:07d}", f"DEM{1001 + v}"
+    model = MODELS[int(rng3.integers(len(MODELS)))]
+    fleet = rng3.random() < 0.2
+    cust = "Demo Fleet Corp" if fleet else f"Private owner {v + 1:04d} (demo)"
+    rate = float(rng3.lognormal(np.log(1100), 0.4))           # km per month
+    keep = 0.80 if fleet else 0.68                             # chance to come back for the next PMS
+    t, step = int(rng3.integers(0, len(MONTHS) - 2)), 1000
+    while t < len(MONTHS):
+        km = int(step * float(rng3.uniform(0.95, 1.08)))
+        per = MONTHS[t]
+        day = int(rng3.integers(1, 28))
+        for mat in PMS_PARTS:
+            ws_rows.append({
+                "Invoice Creation Date": f"{per.year}-{per.month:02d}-{day:02d}",
+                "Customer Name": cust, "Order Type": "Z200", "Material": mat, "Material Description": pms_names[mat],
+                "Order Quantity": 1, "SRP Less Discount": round(float(unit_cost[mat]) * 1.35, 2),
+                "Purchased Cost (w/o VAT)": round(float(unit_cost[mat]), 2), "Model Text 1": f"{model} (demo)",
+                "Cancelled Billing Indicator": "", "VIN": vin, "Lic. Plate No.": plate, "KM Reading": km,
+                "Job Description": f"{step:,} KM CHECK-UP",
+            })
+        if rng3.random() > keep:
+            break                                              # the owner does not come back
+        nxt = 5000 if step == 1000 else step + 5000
+        if rng3.random() < 0.08:
+            nxt += 5000                                        # skips one step
+        t += max(1, min(6, int(np.ceil((nxt - km) / rate)))) + int(rng3.integers(0, 2))
+        step = nxt
+sales = pd.concat([sales, pd.DataFrame(ws_rows)]).sort_values(["Invoice Creation Date", "Material"], kind="stable")
+for c in ["VIN", "Lic. Plate No.", "Job Description"]:
+    sales[c] = sales[c].fillna("")
+sales["KM Reading"] = sales["KM Reading"].astype("Int64")
+
 # material group (no random numbers, so the parts above stay the same)
 GROUPS = {"filter": "Filters (demo)", "oil": "Oils and fluids (demo)", "coolant": "Oils and fluids (demo)",
           "brake": "Brake parts (demo)", "bulb": "Electrical (demo)", "fuse": "Electrical (demo)", "relay": "Electrical (demo)",
