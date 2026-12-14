@@ -87,7 +87,7 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/vehsales.ts` | Optional vehicle sales file (wholesale or releases): from sale to first service. |
 | `src/classes.ts` | Sales mix: Pareto curve, ABC-XYZ classes, margin check. |
 | `src/dataflags.ts` | Data check on the uploaded sales lines. |
-| `src/amounts.ts` | Finds exports where SRP and cost are per unit but the discount is per line, and rebuilds the line amounts for the money pages (not the planner). |
+| `src/amounts.ts` | Finds exports where SRP and cost are per unit but the discount is per line (the TQA PRS export), and the pipeline then rebuilds the sale-line totals. Same rule in the Python reference. |
 | `src/pmsparts.ts` | Parts for the coming PMS visits (vehicles due × return rate × parts per check-up). |
 | `src/deadstock.ts` | Dead and slow stock: status per part, stock value, suggested action, vehicle models that leave the fleet. |
 | `src/util.ts` | CSV reader, date reader, rounding and other helpers. |

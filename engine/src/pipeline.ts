@@ -1,4 +1,5 @@
 // Module 1 - data pipeline (port of tqa/pipeline.py: build_from_tables).
+import { detectUnitAmounts, rebuildUnitAmounts } from './amounts';
 import { cmpStr, commas, modeNum, modeStr, monthOf, parsePeriod, perStr, perYear, mkPer, roundHalfEven, toNum } from './util';
 
 export type Cell = string | null;
@@ -248,6 +249,9 @@ function cleanLines(frames: Frame[]): { lines: Lines; audit: Record<string, any>
     lines.vehicle_family.push(w.length ? w[0].toUpperCase() : '');
   });
   audit['return_lines (negative qty, netted)'] = ret;
+  // SRP and cost per unit with the discount per line (see amounts.ts): rebuild the line totals
+  const u = detectUnitAmounts(lines);
+  if (u.per_unit) { rebuildUnitAmounts(lines); audit.per_unit_amounts = u; }
   audit.clean_lines = n;
   return { lines, audit };
 }
