@@ -83,6 +83,8 @@ details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;f
 .kpi.warn{border-top-color:var(--red)}
 .card.way{border-top:4px solid var(--ink)}.card.way.scrap{border-top-color:var(--red)}.card.way.discount{border-top-color:#f0a0a8}.card.way.hold{border-top-color:var(--line)}
 .tag.dead{background:var(--red);color:#fff}.tag.slow{background:#fbd5d9;color:#5c0009}.tag.nosale{background:#58595b;color:#fff}.tag.risk{background:#f9dca4;color:#4a3300}
+.tag.late{background:var(--red);color:#fff}.tag.lost{background:#58595b;color:#fff}.tag.due{background:#111;color:#fff}
+:root[data-theme=dark] .tag.due{background:#f2f2f2;color:#111}
 .busy{position:fixed;right:16px;bottom:16px;background:#111;color:#fff;padding:12px 18px;border-radius:4px;font-size:14px;display:none;z-index:9;max-width:340px}
 .msg{border-left:4px solid var(--red);background:var(--band);padding:10px 14px;margin:12px 0;font-size:15px}
 .msg.info{border-color:var(--ink)}
@@ -102,6 +104,7 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
   <button role="tab" data-t="decisions" aria-selected="true">Stock decisions</button>
   <button role="tab" data-t="parts" data-for="parts">Parts list</button>
   <button role="tab" data-t="dead">Dead stock</button>
+  <button role="tab" data-t="ret">Customer retention</button>
   <button role="tab" data-t="load">Load data</button>
   <button role="tab" data-t="settings">Settings</button>
   <button role="tab" data-t="how">How it works</button>
@@ -186,6 +189,45 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
   </div>
 </section>
 
+<!-- ============ RETENTION ============ -->
+<section id="ret" hidden>
+  <div class="msg" id="retEmpty">There is no data yet. Load data on the Load data page, or try the demo data.</div>
+  <div class="msg" id="retNoVin" hidden>The sales data has no VIN column, so the planner cannot follow vehicles. Use a PRS export that has the workshop lines with the VIN, the KM reading and the job description (for example "10,000 KM CHECK-UP").</div>
+  <div id="retView" hidden>
+  <div class="msg info" id="retDemo" hidden><b>This is fake demo data.</b> The vehicles, plates and visits are invented.</div>
+  <div class="hero"><h1 id="retHead"></h1><p id="retSub"></p></div>
+  <div class="kpis" id="retKpis"></div>
+  <p class="note" id="retBasis"></p>
+  <div data-for="management">
+    <h2 class="sec">Return for the next PMS, by check-up</h2>
+    <p class="sub" id="stepSub"></p>
+    <div class="fig" id="figSteps" style="min-height:320px"></div>
+    <h2 class="sec">After the first check-up (1,000 km), by month</h2>
+    <p class="sub">Vehicles that had the 1,000 km check-up in each month, and the share that came back. Recent months had less time to come back.</p>
+    <div class="scroll"><table class="stack" id="retCohort"></table></div>
+    <div class="split" style="margin-top:8px">
+      <div><h2 class="sec">Return rate by vehicle model</h2><div class="scroll" id="retModel"></div></div>
+      <div><h2 class="sec">By customer type</h2><div class="scroll" id="retType"></div><h2 class="sec">Lost vehicles by model</h2><div class="scroll" id="retLost"></div></div>
+    </div>
+  </div>
+  <div data-for="parts">
+    <h2 class="sec">Who to call</h2>
+    <p class="sub">The list shows the plate and the model, not the customer name. Find the contact details in your own system. The due month uses the vehicle's own KM per month when the data has two readings, else the average for the model.</p>
+    <div class="cards" id="retCards"></div>
+    <div class="row" style="margin-top:16px">
+      <label style="flex:1 1 160px">Status<select id="rStatus"><option>All</option><option>Due soon</option><option>Late</option><option>Lost</option><option>On track</option></select></label>
+      <label style="flex:1 1 160px">Model<select id="rModel"><option>All</option></select></label>
+      <label style="flex:1 1 180px">Customer type<select id="rType"><option>All</option><option>Private</option><option>Fleet or company</option></select></label>
+      <label style="flex:2 1 200px">Search plate<input id="rQ" type="search" placeholder="For example DEM1076"></label>
+      <button class="btn" id="rGo">Show</button>
+    </div>
+    <div class="scroll tall"><table class="stack" id="retTab"></table></div>
+    <p class="note" id="retNote"></p>
+    <div class="row"><button class="btn" id="dlRet" hidden>Download this list (CSV)</button><button class="btn sec" id="copyRet">Copy this list (CSV)</button><span class="note" id="retCopyNote"></span></div>
+  </div>
+  </div>
+</section>
+
 <!-- ============ PARTS ============ -->
 <section id="parts" hidden>
   <div class="msg" id="partsEmpty">There is no plan yet. Load data on the Load data page, or try the demo data.</div>
@@ -225,7 +267,7 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
       <div class="drop" id="dropStock"><input type="file" id="fileStock" accept=".csv"></div>
       <div class="row"><button class="btn sec" id="dlTpl" hidden>Download stock file template</button><button class="btn sec" id="copyTpl">Copy stock file template</button><span class="note" id="tplNote"></span></div>
       <h2 class="sec">3. Or try the demo data</h2>
-      <p class="sub">The demo data is fake. It has 190 invented parts (DEMO-0001 to DEMO-0190) and 18 months of invented sales. Some parts stopped selling, so the Dead stock page has examples. Use it to see how the planner works.</p>
+      <p class="sub">The demo data is fake. It has 190 invented parts (DEMO-0001 to DEMO-0190) and 18 months of invented sales. Some parts stopped selling, so the Dead stock page has examples. It also has 400 invented vehicles with PMS visits for the Customer retention page. Use it to see how the planner works.</p>
       <div class="row"><button class="btn sec" id="useDemo">Try the demo sales data</button><button class="btn sec" id="useDemoStock">Add the demo stock file</button></div>
       <div id="loadMsg"></div>
     </div>
@@ -243,6 +285,7 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
         <tr><td>Customer</td><td>No</td><td>Customer Name</td></tr>
         <tr><td>Material group</td><td>No</td><td>Material Group Desc.</td></tr>
         <tr><td>Vehicle model</td><td>No</td><td>Model Text 1, Vehicle Model</td></tr>
+        <tr><td>VIN, plate, KM reading, job description</td><td>No</td><td>VIN, Lic. Plate No., KM Reading, Job Description. For the Customer retention page.</td></tr>
       </tbody></table></div>
       <h3 style="margin-top:18px">Stock file columns</h3>
       <p class="note"><code>material</code> (necessary), <code>on_hand</code>, <code>on_order</code>, <code>lead_time</code> (months), <code>critical</code> (TRUE/FALSE), <code>pack_size</code>, <code>salvage_value</code>, <code>unit_cost</code>.</p>
@@ -293,6 +336,13 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
     <label>At risk: no sale for … months or more<input type="number" id="d_warn_months" value="3" min="1"></label>
     <label>Scrap or sell for salvage after … months<input type="number" id="d_scrap_months" value="24" min="2"></label>
   </div>
+  <h2 class="sec">Customer retention</h2>
+  <div class="grid">
+    <label>Months between PMS visits (maximum)<input type="number" id="r_pms_months" value="6" min="1"></label>
+    <label>Late: … months after the due month<input type="number" id="r_late_grace" value="1" min="0"></label>
+    <label>Lost: no visit for … months or more<input type="number" id="r_lost_months" value="12" min="2"></label>
+    <label>Count a return only after … months of data<input type="number" id="r_min_months_after" value="9" min="1"></label>
+  </div>
   <div class="row" style="margin-top:20px"><button class="btn" id="apply">Apply settings</button><button class="btn sec" id="reset">Use default values</button></div>
 </section>
 
@@ -324,6 +374,11 @@ code{font-size:13px;background:var(--band);padding:1px 5px;border-radius:2px}
     <p>Suggested action: dead or slow parts with no units above the maximum: keep, do not order more. Slow (6 to 11 months): return to the supplier or move to another dealer. Dead (12 to 23 months): sell at a discount. 24 months or more, or no sales in the data: scrap or sell for salvage. TQA has not yet confirmed which of these ways it can use.</p>
     <p>Vehicle model: the model on most of the part's workshop lines. A model "visits the workshop much less" when its lines in the last 6 months are less than half of the earlier monthly rate.</p>
     <p>The clear-out list on the Stock decisions page is different. It clears units only when the assumed costs make clearing cheaper than keeping.</p></div></details>
+  <details><summary>Customer retention rules</summary><div class="note">
+    <p>A vehicle is one VIN on the workshop lines. A visit is one vehicle in one month. The PMS step comes from the job description (for example "10,000 KM CHECK-UP"). Counter sales have no VIN, so they are not in this page.</p>
+    <p>Next PMS: 1,000 km, then 5,000 km, then every 5,000 km. If the last visit was not a PMS, the next step is the first step above the last KM reading. Due month = last visit + (next step − last KM) ÷ KM per month, but not more than 6 months later. KM per month comes from the vehicle's first and last readings, else the median of the model, else the median of all vehicles.</p>
+    <p>Status at the last month of the data: <b>Lost</b> = no visit for 12 months or more. <b>Late</b> = more than 1 month after the due month. <b>Due soon</b> = due from last month to next month. <b>On track</b> = not due yet.</p>
+    <p>Return rates count only visits that happened at least 9 months before the end of the data, so each vehicle had time to come back. A vehicle that goes to another workshop counts as not back. Settings has the limits.</p></div></details>
   <details><summary>Model formulas</summary><div class="note">
     <p>Expected units short per order cycle: ES = E(D<sub>L+R</sub> − S)⁺ − E(D<sub>L</sub> − S)⁺. Parts ready when asked: β = 1 − ES / μ<sub>R</sub>. Average stock: OH = E(S − D<sub>P</sub>)⁺ + μ<sub>R</sub>/2. Demand is Poisson, or negative binomial when sales vary more.</p>
     <p>Yearly cost per level: C = h·OH + (12/R)·(s·ES + A·π), with h = (r + r<sub>s</sub> + ω)·c, ω = min(ω₀ + ω₁·max(0, l − τ), ω<sub>max</sub>) and s = η·ε + (1 − η)·(m⁺ + ρ·φ·CLV).</p>
@@ -459,7 +514,8 @@ function renderOverview(){
   $('ovChartSub').textContent=o.has_cost?'Grey bars: parts sales without VAT. Red line: gross profit (sales − cost).':'Grey bars: parts sales without VAT.';
   if(o.has_price)svgSales('figSales',o);else $('figSales').innerHTML='<p class="note">The sales data has no sales amount column.</p>';
   $('ovCards').innerHTML=`<div class="card stop"><h3>Clear dead stock</h3><div class="n">${d&&d.has_on_hand?peso(d.free_value):int(d?.stuck_parts)}</div><p>${d&&d.has_on_hand?'Stock value above the new maximum in dead, slow and unsold parts.':'Part lines that did not sell for 6 months or more.'}</p><button class="btn link" data-go="dead">Show dead stock</button></div>
-    <div class="card more"><h3>Change stock levels</h3><div class="n">${int(RUN.headline.lines_rec)}</div><p>Part lines to keep on the shelf. Now: ${int(RUN.headline.lines_now)}. Parts ready when a customer asks: ${pct(RUN.headline.ready_rec)}.</p><button class="btn link" data-go="decisions">Show stock decisions</button></div>`;
+    <div class="card more"><h3>Change stock levels</h3><div class="n">${int(RUN.headline.lines_rec)}</div><p>Part lines to keep on the shelf. Now: ${int(RUN.headline.lines_now)}. Parts ready when a customer asks: ${pct(RUN.headline.ready_rec)}.</p><button class="btn link" data-go="decisions">Show stock decisions</button></div>`
+    +(RET&&RET.has_vehicles?`<div class="card start"><h3>Win back service customers</h3><div class="n">${int(RET.counts['Late']+RET.counts['Lost'])}</div><p>Vehicles late for PMS (${int(RET.counts['Late'])}) or lost (${int(RET.counts['Lost'])}).</p><button class="btn link" data-go="ret">Show customer retention</button></div>`:'');
   document.querySelectorAll('#ovCards [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 }
 
@@ -516,6 +572,46 @@ async function loadDead(){if(!LIVE||!RUN)return;const o=await call('dead_parts',
   $('deadNote').textContent=o.total>300?`${int(o.total)} parts. The list shows the first 300. The CSV has all of them.`:`${int(o.total)} parts.`}
 async function refreshDead(){if(!LIVE||!RUN)return;const d=await call('dead',deadSettings());if(!d)return;DEAD=d;renderDead();await loadDead()}
 
+/* ----------- customer retention ----------- */
+let RET=null;
+const RTAG={'Due soon':'due','Late':'late','Lost':'lost','On track':''};
+function retSettings(){const o={};document.querySelectorAll('#settings [id^=r_]').forEach(e=>{if(e.value!=='')o[e.id.slice(2)]=+e.value});return o}
+function renderRet(){
+  const r=RET;if(!r)return;
+  $('retEmpty').hidden=true;$('retNoVin').hidden=r.has_vehicles;$('retView').hidden=!r.has_vehicles;if(!r.has_vehicles)return;
+  $('retDemo').hidden=SOURCE!=='demo';
+  const fr=r.first_return,s1=r.steps.find(x=>x.step===1000),avg=r.steps.length?r.steps.reduce((a,x)=>a+x.came_back,0)/Math.max(1,r.steps.reduce((a,x)=>a+x.vehicles,0)):NaN;
+  $('retHead').textContent=isNaN(avg)?`${int(r.vehicles)} vehicles came to the workshop.`:`${Math.round(avg*10)} of every 10 vehicles come back for the next PMS.`;
+  $('retSub').textContent=`${int(r.counts['Late'])} vehicles are late for their PMS and ${int(r.counts['Lost'])} have not come back for ${r.settings.lost_months} months or more. ${int(r.counts['Due soon'])} are due now (last month to next month).`;
+  const k=[['Came back after the 1,000 km check-up',s1?pct(s1.rate):'—',s1?`${int(s1.vehicles)} vehicles`:'No 1,000 km check-ups in the data'],
+    ['Due soon',int(r.counts['Due soon']),'Due from last month to next month'],['Late for PMS',int(r.counts['Late']),'Call these owners first',1],
+    ['Lost',int(r.counts['Lost']),`No visit for ${r.settings.lost_months}+ months`,1]];
+  $('retKpis').innerHTML=k.map(([l,v,t,w])=>`<div class="kpi${w?' warn':''}"><span>${esc(l)}</span><b>${esc(v)}</b><i>${esc(t)}</i></div>`).join('');
+  $('retBasis').textContent=`${int(r.vehicles)} vehicles with a VIN on workshop lines. ${int(r.pms_vehicles)} had a PMS check-up. Status at ${r.data_end}. Average distance: ${int(r.km_per_month)} km a month.`;
+  // management
+  $('stepSub').textContent=`Vehicles that had each check-up at least ${r.settings.min_months_after} months before the end of the data, and the share that came back for a later PMS. Red: less than the average of ${pct(avg)}.`;
+  if(r.steps.length)svgHBars('figSteps',r.steps.map(x=>({label:`${int(x.step)} km (${int(x.vehicles)})`,v:x.rate*100,red:x.rate<avg})),v=>Math.round(v)+'%');
+  else $('figSteps').innerHTML='<p class="note">The job descriptions have no PMS steps (for example "10,000 KM CHECK-UP").</p>';
+  $('retCohort').innerHTML=`<thead><tr><th>Month of 1,000 km check-up</th><th>Vehicles</th><th>Came back (any visit)</th><th>Came for 5,000 km</th><th>Came for 10,000 km</th><th>Months of data after</th></tr></thead><tbody>${r.cohorts.slice(-18).map(c=>`<tr${c.months_after<r.settings.min_months_after?' class="note" title="Too recent to judge"':''}><td>${esc(c.month)}</td><td class="n">${int(c.vehicles)}</td><td class="n">${pct(c.any)}</td><td class="n">${pct(c.s5)}</td><td class="n">${pct(c.s10)}</td><td class="n">${int(c.months_after)}</td></tr>`).join('')}</tbody>`;
+  const fm=(c,v)=>c.includes('%')?pct(v):int(v);
+  table('retModel',{columns:['Model','Vehicles','Came back','Came back %'],data:r.by_model.map(x=>[x.group,x.vehicles,x.came_back,x.rate])},fm);
+  table('retType',{columns:['Customer type','Vehicles','Came back %'],data:r.by_type.map(x=>[x.group,x.vehicles,x.rate])},fm);
+  table('retLost',{columns:['Model','Vehicles','Lost','Lost %'],data:r.lost_by_model.map(x=>[x.model,x.vehicles,x.lost,x.share])},fm);
+  // service team
+  $('retCards').innerHTML=['Late','Due soon','Lost'].map(st=>`<div class="card ${st==='Late'?'stop':st==='Due soon'?'more':'start'}"><h3>${esc(st)}</h3><div class="n">${int(r.counts[st])}</div><p>${esc({Late:'Call these owners first. The PMS is overdue.','Due soon':'Send a reminder for the next PMS.',Lost:'Try to win these customers back, for example with a PMS offer.'}[st])}</p><button class="btn link" data-rst="${st}">Show vehicles</button></div>`).join('');
+  document.querySelectorAll('#retCards [data-rst]').forEach(b=>b.onclick=()=>{$('rStatus').value=b.dataset.rst;loadRet()});
+  const m=$('rModel'),v=m.value;m.innerHTML=['All',...r.models].map(o=>`<option>${esc(o)}</option>`).join('');if(r.models.includes(v))m.value=v;
+}
+const retFilter=()=>({status:$('rStatus').value,model:$('rModel').value,type:$('rType').value,q:$('rQ').value});
+async function loadRet(){if(!LIVE||!RUN||!RET?.has_vehicles)return;const o=await call('ret_parts',retFilter(),retSettings());if(!o)return;
+  const t=o.rows,c=k=>t.columns.indexOf(k);
+  $('retTab').innerHTML=`<thead><tr><th>Plate</th><th>VIN (last 6)</th><th>Model</th><th>Customer type</th><th>Status</th><th>Next PMS</th><th>Due</th><th>Last visit</th><th>Last PMS</th><th>Last KM</th><th>Visits</th></tr></thead><tbody>${t.data.map(r=>`<tr>
+    <td style="white-space:nowrap"><b>${esc(r[c('plate')]||'—')}</b></td><td>${esc(r[c('vin_last_6')])}</td><td>${esc(r[c('model')])}</td><td>${esc(r[c('customer_type')])}</td>
+    <td><span class="tag ${RTAG[r[c('status')]]}">${esc(r[c('status')])}</span></td><td class="n">${int(r[c('next_pms_km')])} km</td><td style="white-space:nowrap">${esc(r[c('due_month')])}</td>
+    <td style="white-space:nowrap">${esc(r[c('last_visit')])}</td><td class="n">${r[c('last_pms_km')]?int(r[c('last_pms_km')])+' km':'—'}</td><td class="n">${int(r[c('last_km_reading')])}</td><td class="n">${int(r[c('visits')])}</td></tr>`).join('')}</tbody>`;
+  $('retNote').textContent=o.total>300?`${int(o.total)} vehicles. The list shows the first 300. The CSV has all of them.`:`${int(o.total)} vehicles.`}
+async function refreshRet(){if(!LIVE||!RUN)return;const r=await call('ret',retSettings());if(!r)return;RET=r;renderRet();await loadRet()}
+
 /* ----------- parts ----------- */
 let PARTS=null;
 function renderParts(o){
@@ -552,7 +648,8 @@ function renderReady(caps,src){
     [!!RUN?.has_stock,'Order list and clear-out list',RUN?.has_stock?'':'Load stock on hand.'],
     [caps.months>=6,'Find slow and dead stock',caps.months>12?'':caps.months>=6?'Dead stock needs more than 12 months.':'Needs 6 months or more.'],
     [!!RUN?.has_stock,'Pesos in dead stock',RUN?.has_stock?'':'Load stock on hand.'],
-    [caps.has_vehicle,'Find parts for models that leave the fleet',caps.has_vehicle?'':'No vehicle model column.']];
+    [caps.has_vehicle,'Find parts for models that leave the fleet',caps.has_vehicle?'':'No vehicle model column.'],
+    [!!RET?.has_vehicles,'Follow vehicles for PMS (customer retention)',RET?.has_vehicles?`${int(RET.vehicles)} vehicles.`:'Needs VIN, KM reading and job description columns.']];
   $('readyList').innerHTML=it.map(([ok,t,n])=>`<li><span class="${ok?'ok':'no'}">${ok?'✓':'✗'}</span> ${esc(t)}${n?` <span class="note">${esc(n)}</span>`:''}</li>`).join('');
 }
 const loadMsg=(t,info)=>{$('loadMsg').innerHTML=`<div class="msg ${info?'info':''}">${t}</div>`};
@@ -568,7 +665,7 @@ function settings(){const o={};
   document.querySelectorAll('#settings [id^=pct_]').forEach(e=>o[e.id.slice(4)]=+e.value/100);
   o.omega_max=0.5;return o}
 async function runAll(){const r=await call('run',settings());if(!r)return;if(r.error){loadMsg(esc(r.error));return}
-  renderRun(r);renderReady(window.CAPS||{},'');await refreshDead();OV=await call('overview');renderOverview();await loadParts();ANALYST=false}
+  renderRun(r);renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();OV=await call('overview');renderOverview();await loadParts();ANALYST=false}
 async function loadParts(){
   const f={action:$('fAction').value,group:$('fGroup').value,q:$('fQ').value,list:$('fList').value};
   if(!LIVE||!RUN)return;
@@ -621,7 +718,11 @@ const go=t=>{document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==t);try{history.replaceState(null,'','#'+t)}catch(e){}
   if(t==='how'&&LIVE&&!ANALYST){ANALYST=true;renderHow(false)}};
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.t));
-{const h=location.hash.slice(1);setRole(ROLE,false);if(['overview','decisions','parts','dead','load','settings','how'].includes(h)&&!document.querySelector(`#tabs button[data-t=${h}]`).hidden)go(h);else setRole(ROLE,true)}
+{const h=location.hash.slice(1);setRole(ROLE,false);if(['overview','decisions','parts','dead','ret','load','settings','how'].includes(h)&&!document.querySelector(`#tabs button[data-t=${h}]`).hidden)go(h);else setRole(ROLE,true)}
+$('rGo').onclick=loadRet;$('rQ').onkeydown=e=>{if(e.key==='Enter')loadRet()};
+$('dlRet').onclick=()=>{if(!LIVE||!RUN){$('retCopyNote').textContent='Load data first.';return}
+  call('ret_csv',retFilter(),retSettings()).then(t=>t!=null&&download(t,`tqa_pms_followup_${new Date().toISOString().slice(0,10)}.csv`,'retCopyNote','List downloaded.',true))};
+$('copyRet').onclick=()=>{if(!LIVE||!RUN){$('retCopyNote').textContent='Load data first.';return}call('ret_csv',retFilter(),retSettings()).then(t=>t!=null&&copy(t,'retCopyNote','List copied. Paste it into Excel.'))};
 $('dGo').onclick=loadDead;$('dQ').onkeydown=e=>{if(e.key==='Enter')loadDead()};
 const deadName=()=>`tqa_dead_stock_${new Date().toISOString().slice(0,10)}.csv`;
 $('dlDead').onclick=()=>{if(!LIVE||!RUN){$('deadCopyNote').textContent='Load data first.';return}
@@ -668,7 +769,7 @@ const CAN_DOWNLOAD=(()=>{try{return window.self===window.top}catch(e){return fal
 const download=(text,name,el,msg,bom)=>{try{const u=URL.createObjectURL(new Blob([(bom?'\ufeff':'')+text],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$(el).textContent=msg}
   catch(e){$(el).textContent='The browser blocked the download. Use the copy button.'}};
-if(CAN_DOWNLOAD){$('dlCsv').hidden=false;$('dlTpl').hidden=false;$('dlDead').hidden=false}
+if(CAN_DOWNLOAD){$('dlCsv').hidden=false;$('dlTpl').hidden=false;$('dlDead').hidden=false;$('dlRet').hidden=false}
 $('dlTpl').onclick=()=>download(TPL,'stock_template.csv','tplNote','Template downloaded. Open it in Excel, add your parts, and save as CSV.');
 $('dlCsv').onclick=()=>{if(!LIVE||!RUN){$('copyNote').textContent='Load data first.';return}
   call('plan_csv').then(t=>t!=null&&download(t,`tqa_stock_plan_${new Date().toISOString().slice(0,10)}.csv`,'copyNote','List downloaded.',true))};

@@ -5,7 +5,9 @@ Prepared for the Toyota Quezon Avenue parts team. Not an official Toyota product
 The planner reads Parts Retail Sales (PRS) data, puts parts into groups, forecasts each part,
 and uses a MILP to select the stock level for each part. The Stock decisions page gives the decisions:
 which parts to stop stocking, keep less of, keep more of, or start stocking. The Dead stock page lists
-the parts that do not sell, the pesos on the shelf, and what to do with each part.
+the parts that do not sell, the pesos on the shelf, and what to do with each part. The Customer retention
+page follows each vehicle (VIN) on the workshop lines: who comes back for the next PMS, and who is due, late
+or lost. It shows plates and models, not customer names.
 
 A switch at the top selects the view. **Management** shows an overview (parts sales, gross profit, dead
 stock), the stock decisions and a dead stock summary. **Parts team** shows the stock decisions, the full
@@ -69,6 +71,7 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/recommend.ts` | Turns the plan into decisions and plain-language reasons. |
 | `src/simulation.ts` | Inventory replay for the test on past months. |
 | `src/fleet.ts` | Fleet-customer weight (φ). |
+| `src/retention.ts` | Customer retention: vehicles (VIN) and PMS visits from the workshop lines, return rates, due and late list. |
 | `src/deadstock.ts` | Dead and slow stock: status per part, stock value, suggested action, vehicle models that leave the fleet. |
 | `src/util.ts` | CSV reader, date reader, rounding and other helpers. |
 
