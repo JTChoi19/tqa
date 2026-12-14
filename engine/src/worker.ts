@@ -74,6 +74,10 @@ const api: Record<string, (...a: any[]) => any> = {
   parts(f: any) { return engine!.parts(f); },
   part(m: string) { return engine!.part(m); },
   plan_csv() { return engine!.planCsv(); },
+  dead(s: any) { return engine!.dead(s); },
+  dead_parts(f: any, s: any) { return engine!.deadParts(f, s); },
+  dead_csv(f: any, s: any) { return engine!.deadCsv(f, s); },
+  overview() { return engine!.overview(); },
   analyst(b: any) { if (b?.run) progress('Testing the plan on past months…'); return engine!.analyst(b); },
 };
 
