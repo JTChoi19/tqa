@@ -169,6 +169,36 @@ for n_, (vin, model, t, fleet) in enumerate(sorted(veh, key=lambda x: (x[2], x[0
 VEH = pd.DataFrame(vs_rows)
 
 # material group (no random numbers, so the parts above stay the same)
+
+# Margin check examples (added for the sales mix page). The list price and the discount become columns; the sales
+# amounts above do not change. 8 parts get a discount of 25% or 30% of the list price. A fifth random stream adds
+# a few clearance lines in the last 6 months: 3 parts sold below cost and 3 parts sold at a low margin.
+rng5 = np.random.default_rng(17)
+BELOW, LOW = ["DEMO-0021", "DEMO-0045", "DEMO-0068"], ["DEMO-0033", "DEMO-0057", "DEMO-0089"]
+names = sales.drop_duplicates("Material").set_index("Material")["Material Description"]
+cl_rows = []
+for mat in BELOW + LOW:
+    for _ in range(4):
+        per = MONTHS[len(MONTHS) - 6 + int(rng5.integers(0, 6))]
+        u = int(rng5.integers(1, 4))
+        c = float(unit_cost[mat]) * u
+        cl_rows.append({
+            "Invoice Creation Date": f"{per.year}-{per.month:02d}-{int(rng5.integers(1, 28)):02d}",
+            "Customer Name": "Walk-in customer", "Order Type": "Z100", "Material": mat,
+            "Material Description": names[mat], "Order Quantity": u,
+            "SRP Less Discount": round(c * (0.85 if mat in BELOW else 1.05), 2), "Purchased Cost (w/o VAT)": round(c, 2),
+            "Original SRP": round(c * 1.35, 2),
+        })
+mats = sorted(m for m in sales["Material"].unique() if m <= "DEMO-0160")
+HIGH = {mats[i]: (0.25 if k % 2 == 0 else 0.30) for k, i in enumerate(range(3, 160, 20))}
+d = sales["Material"].map(HIGH).fillna(0.0)
+sales["Original SRP"] = (sales["SRP Less Discount"] / (1 - d)).round(2)
+cl = pd.DataFrame(cl_rows)
+sales = pd.concat([sales, cl]).sort_values(["Invoice Creation Date", "Material"], kind="stable")
+for c in ["VIN", "Lic. Plate No.", "Job Description", "Model Text 1", "Cancelled Billing Indicator"]:
+    sales[c] = sales[c].fillna("")
+sales["Discount Amount"] = -(sales["Original SRP"] - sales["SRP Less Discount"]).round(2)
+
 GROUPS = {"filter": "Filters (demo)", "oil": "Oils and fluids (demo)", "coolant": "Oils and fluids (demo)",
           "brake": "Brake parts (demo)", "bulb": "Electrical (demo)", "fuse": "Electrical (demo)", "relay": "Electrical (demo)",
           "sensor": "Electrical (demo)", "battery": "Electrical (demo)", "headlamp": "Body parts (demo)",

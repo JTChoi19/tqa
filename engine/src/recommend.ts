@@ -65,6 +65,7 @@ export function build(t: PlanT[], reviewMonths: number, hasStock: boolean) {
     units_now: sum(r => r.cur_OH), units_rec: sum(r => r.OH),
     ready_now: wNow / Math.max(wS, 1e-9), ready_rec: wRec / Math.max(wS, 1e-9),
     cost_now: sum(r => r.cur_cost), cost_rec: sum(r => r.cost), parts: t.length,
+    value_now: sum(r => r.cur_OH * r.unit_cost), value_rec: sum(r => r.OH * r.unit_cost),
   };
   const actions = ACTIONS.map(a => {
     const g = t.filter(r => r.action === a);

@@ -12,6 +12,14 @@ many sold vehicles came for their first service. The Forecast check page compare
 (a test on past months, or a forecast saved in the browser after an earlier upload). The Overview prints as a
 one-page summary.
 
+The Stock decisions page has a **What if?** section: change the service target, the delivery time or a stock
+budget and compare the result with the plan (the plan itself does not change), or draw the stock budget
+against the share of parts ready. The **Sales mix** page shows the Pareto curve, the ABC-XYZ part classes,
+gross profit by material group, and a margin check (parts sold below cost, low margin, high discount). The
+Load data page has a **Data check** (repeated sheets, missing months, returns, cancelled lines, dates outside the
+sheet month, sudden spikes, and amounts given per unit). The Customer retention page also estimates the
+**parts for the coming PMS visits**.
+
 A switch at the top selects the view. **Management** shows an overview (parts sales, gross profit, dead
 stock), the stock decisions and a dead stock summary. **Parts team** shows the stock decisions, the full
 parts list, and the dead stock watchlist with actions and a CSV export.
@@ -77,6 +85,10 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/retention.ts` | Customer retention: vehicles (VIN) and PMS visits from the workshop lines, return rates, due and late list. |
 | `src/forecastcheck.ts` | Forecast check: saved or test forecast against the sales of later months, parts that drifted. |
 | `src/vehsales.ts` | Optional vehicle sales file (wholesale or releases): from sale to first service. |
+| `src/classes.ts` | Sales mix: Pareto curve, ABC-XYZ classes, margin check. |
+| `src/dataflags.ts` | Data check on the uploaded sales lines. |
+| `src/amounts.ts` | Finds exports where SRP and cost are per unit but the discount is per line, and rebuilds the line amounts for the money pages (not the planner). |
+| `src/pmsparts.ts` | Parts for the coming PMS visits (vehicles due × return rate × parts per check-up). |
 | `src/deadstock.ts` | Dead and slow stock: status per part, stock value, suggested action, vehicle models that leave the fleet. |
 | `src/util.ts` | CSV reader, date reader, rounding and other helpers. |
 
@@ -85,7 +97,9 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 The demo data is invented. The part numbers start with `DEMO-`, every part name ends with "(demo)",
 and the customers, prices and costs are made up. Its results say nothing about TQA. To make it again,
 run `python tools/make_demo.py` (it writes `demo/` and `docs/data/`). `demo_vehicle_sales.csv` is a fake
-vehicle sales file for the "From sale to first service" section.
+vehicle sales file for the "From sale to first service" section. The demo sales also have the columns
+Original SRP and Discount Amount, 8 parts with a high discount, and a few clearance lines sold below cost, so the
+margin check has examples.
 
 Do not add any real PRS export to the repository.
 

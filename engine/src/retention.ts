@@ -25,7 +25,7 @@ export function pmsStep(desc: unknown): number {
   return v >= 1000 && v <= 500000 ? v : 0;
 }
 /** The PMS step after step s (1,000 km, 5,000 km, then every 5,000 km). */
-const nextStep = (s: number) => (s < 1000 ? 1000 : s < 5000 ? 5000 : (Math.floor(s / 5000) + 1) * 5000);
+export const nextStep = (s: number) => (s < 1000 ? 1000 : s < 5000 ? 5000 : (Math.floor(s / 5000) + 1) * 5000);
 /** The next step for a vehicle at km k with no known step: the first step more than 10% above k. */
 const nextFromKm = (k: number) => { let s = 1000; while (s * 0.9 <= k) s = nextStep(s); return s; };
 const normVin = (v: unknown) => (v == null ? '' : String(v).toUpperCase().replace(/[^A-Z0-9]/g, ''));
@@ -76,6 +76,8 @@ export interface RetRow {
   plate: string; vin_end: string; model: string; customer_type: string; first_visit: string; last_visit: string; visits: number;
   last_km: number | null; km_per_month: number | null; last_step: number | null; next_step: number; due: string;
   months_since_visit: number; status: string;
+  /** Due month as a period number (for the PMS parts demand). */
+  due_p: number;
 }
 
 export function retention(l: Lines, s: Partial<RetSettings> = {}) {
@@ -136,7 +138,7 @@ export function retention(l: Lines, s: Partial<RetSettings> = {}) {
       plate: v.plate, vin_end: v.vin.slice(-6), model: v.model, customer_type: type, first_visit: perStr(v.visits[0].p),
       last_visit: perStr(last.p), visits: v.visits.length, last_km: Number.isNaN(lastKm) ? null : lastKm,
       km_per_month: rate.has(v.vin) ? Math.round(r) : null, last_step: lastPms ? lastPms.step : null, next_step: ns,
-      due: perStr(dueP), months_since_visit: since, status,
+      due: perStr(dueP), months_since_visit: since, status, due_p: dueP,
     });
     // R1 step funnel
     for (let j = 0; j < pms.length; j++) {
