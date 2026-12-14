@@ -7,6 +7,8 @@ import { build as buildRec, classify, reason, GROUP_NAMES, type PlanT } from './
 import { compare } from './simulation';
 import { partPhi } from './fleet';
 import { retention, retList, RET_COLS, type RetResult } from './retention';
+import { snapshotOf, holdoutSnapshot, checkForecast, CHECK_COLS, type Snapshot } from './forecastcheck';
+import { readVehicleSales, saleToService } from './vehsales';
 import { deadStock, deadSummary, deadList, DEAD_CSV_COLS, type DeadResult } from './deadstock';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
@@ -34,7 +36,7 @@ export class Engine {
     try { d = buildFromTables(tables); } catch (e: any) { return { error: String(e.message || e) }; }
     const caps = d.capabilities;
     const phi = caps.has_customer ? partPhi(d.lines, d.monthly) : new Float64Array(d.monthly.parts.length);
-    this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null, ret: null };
+    this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null, ret: null, veh: this.st.vehDemo ? null : this.st.veh ?? null };
     return { caps, audit: d.audit, source: 'upload' };
   }
 
@@ -149,7 +151,7 @@ export class Engine {
     }
     const out: any = buildRec(t, p.review_period, hasStock);
     lap('decisions');
-    Object.assign(ST, { S, fc, sel, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock, dead: null });
+    Object.assign(ST, { S, fc, sigma, sel, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock, dead: null });
     Object.assign(out, {
       basis, has_stock: hasStock, months: n, gap: res.gap, slack: res.slack, message: res.message,
       methods: sel ? split(['segment', 'method', 'alpha', 'parts', 'source'], sel.map(r => [r.segment, r.method, r.alpha, r.parts, r.source])) : null,
@@ -260,6 +262,45 @@ export class Engine {
 
   retCsv(f: Record<string, string> = {}, s: Record<string, any> = {}): string {
     return toCsv(RET_COLS.map(c => c[0]), retList(this.retRes(s), f).rows.map(r => RET_COLS.map(([, k]) => r[k])));
+  }
+
+  // ---- forecast check ----
+  forecastSnapshot(label: string): Snapshot { return snapshotOf(this.st.monthly, this.st.fc, this.st.sigma, label); }
+
+  private check(snap: Snapshot | null) {
+    const ST = this.st, S = ST.S;
+    if (!snap) return null;
+    return checkForecast(ST.monthly, snap, S.description, S.pattern, S.unit_cost);
+  }
+
+  forecastCheck(snap: Snapshot | null, holdout = 0) {
+    const ST = this.st;
+    if (holdout > 0) snap = holdoutSnapshot(ST.monthly, ST.master, holdout, ST.beta ?? 0.1);
+    const c: any = this.check(snap);
+    if (!c) return { ok: false, why: 'The data has too few months for this test.' };
+    if (c.ok) c.drift = split(CHECK_COLS.map(x => x[0]), c.drift.slice(0, 300).map((r: any) => CHECK_COLS.map(([, k]) => r[k])));
+    return c;
+  }
+
+  forecastCsv(snap: Snapshot | null, holdout = 0): string {
+    const ST = this.st;
+    if (holdout > 0) snap = holdoutSnapshot(ST.monthly, ST.master, holdout, ST.beta ?? 0.1);
+    const c: any = this.check(snap);
+    if (!c || !c.ok) return '';
+    return toCsv(CHECK_COLS.map(x => x[0]), c.drift.map((r: any) => CHECK_COLS.map(([, k]) => r[k])));
+  }
+
+  // ---- vehicle sales: from sale to first service ----
+  loadVehicles(tables: RawTable[], demo = false) {
+    const v = readVehicleSales(tables);
+    if (!v.sales.length) { this.st.veh = null; return { error: 'No vehicles found. The file needs a Frame # (VIN) or a CS No. column. ' + v.log.join('; ') }; }
+    this.st.veh = v; this.st.vehDemo = demo;
+    return { vehicles: v.sales.length, has_vin: v.has_vin, has_cs: v.has_cs, log: v.log };
+  }
+
+  vehicleReport(s: Record<string, any> = {}) {
+    if (!this.st.veh || !this.st.lines) return null;
+    return saleToService(this.st.lines, this.st.veh, Number.isFinite(s.min_months) ? s.min_months : 3);
   }
 
   /** Management overview: parts sales and gross profit by month. */

@@ -7,9 +7,10 @@ import { readXlsx } from '../src/xlsx_fast';
 
 const args = process.argv.slice(2);
 let stock = '';
-const tables: any[] = [];
+const tables: any[] = [], vehFiles: string[] = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--stock') { stock = args[++i]; continue; }
+  if (args[i] === '--veh') { vehFiles.push(args[++i]); continue; }
   const f = args[i], base = f.split('/').pop()!;
   if (/\.csv$/i.test(f)) tables.push({ file: base, sheet: '', rows: parseCsv(readFileSync(f, 'utf8')) });
   else { const b = readFileSync(f); tables.push(...await readXlsx(base, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))); }
@@ -38,3 +39,14 @@ console.log('ret ms', Math.round(performance.now() - t1));
 console.log(JSON.stringify({ ...rt, cohorts: rt.cohorts.slice(0, 4), by_model: rt.by_model.slice(0, 5) }));
 const rl: any = E.retParts({ status: 'Late' });
 console.log('late', rl.total, rl.rows.data.slice(0, 3));
+const t2 = performance.now();
+const fcx: any = E.forecastCheck(null, 3);
+console.log('forecast check ms', Math.round(performance.now() - t2));
+console.log(JSON.stringify({ ...fcx, drift: fcx.drift ? { total: fcx.drift_count, first: fcx.drift.data.slice(0, 3) } : null }));
+const snap = E.forecastSnapshot('now');
+console.log('snapshot parts', snap.parts.length, 'bytes', JSON.stringify(snap).length, E.forecastCheck(snap).ok);
+if (vehFiles.length) {
+  console.log(E.loadVehicles(vehFiles.map(f => ({ file: f.split('/').pop(), sheet: '', rows: parseCsv(readFileSync(f, 'utf8')) }))));
+  const vr: any = E.vehicleReport({});
+  console.log(JSON.stringify({ ...vr, by_month: vr.by_month.slice(-6) }));
+}

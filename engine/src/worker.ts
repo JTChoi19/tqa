@@ -37,31 +37,44 @@ async function getText(path: string) {
   return r.text();
 }
 
+async function readTables(files: { name: string; data: ArrayBuffer }[]): Promise<RawTable[]> {
+  const tables: RawTable[] = [];
+  for (const f of files) {
+    if (/\.csv$/i.test(f.name)) {
+      progress(`Reading ${f.name}…`);
+      tables.push({ file: f.name, sheet: '', rows: parseCsv(new TextDecoder().decode(f.data)) });
+      continue;
+    }
+    if (/\.xls[xm]$/i.test(f.name)) {
+      try { tables.push(...await readXlsx(f.name, f.data, progress)); continue; }
+      catch (err) { console.warn('Fast Excel reader failed, using SheetJS', err); }
+    }
+    const X = xlsx();
+    progress(`Reading ${f.name}…`);
+    const wb = X.read(new Uint8Array(f.data), { type: 'array', cellDates: true, dense: true });
+    for (const sn of wb.SheetNames) {
+      progress(`Reading ${f.name}, sheet ${sn}…`);
+      tables.push({ file: f.name, sheet: sn, rows: parseCsv(X.utils.sheet_to_csv(wb.Sheets[sn], { dateNF: 'yyyy-mm-dd' })) });
+    }
+  }
+  return tables;
+}
+
 const api: Record<string, (...a: any[]) => any> = {
   async ping() { await ready; return { ok: true }; },
   async load_upload(files: { name: string; data: ArrayBuffer }[]) {
-    const tables: RawTable[] = [];
-    for (const f of files) {
-      if (/\.csv$/i.test(f.name)) {
-        progress(`Reading ${f.name}…`);
-        tables.push({ file: f.name, sheet: '', rows: parseCsv(new TextDecoder().decode(f.data)) });
-        continue;
-      }
-      if (/\.xls[xm]$/i.test(f.name)) {
-        try { tables.push(...await readXlsx(f.name, f.data, progress)); continue; }
-        catch (err) { console.warn('Fast Excel reader failed, using SheetJS', err); }
-      }
-      const X = xlsx();
-      progress(`Reading ${f.name}…`);
-      const wb = X.read(new Uint8Array(f.data), { type: 'array', cellDates: true, dense: true });
-      for (const sn of wb.SheetNames) {
-        progress(`Reading ${f.name}, sheet ${sn}…`);
-        tables.push({ file: f.name, sheet: sn, rows: parseCsv(X.utils.sheet_to_csv(wb.Sheets[sn], { dateNF: 'yyyy-mm-dd' })) });
-      }
-    }
+    const tables = await readTables(files);
     progress('Cleaning the sales lines…');
     return engine!.loadTables(tables);
   },
+  async load_vehicles(files: { name: string; data: ArrayBuffer }[]) { return engine!.loadVehicles(await readTables(files)); },
+  async load_demo_vehicles() {
+    return engine!.loadVehicles([{ file: 'demo_vehicle_sales.csv', sheet: '', rows: parseCsv(await getText('data/demo_vehicle_sales.csv')) }], true);
+  },
+  vehicles(s: any) { return engine!.vehicleReport(s); },
+  forecast_snapshot(label: string) { return engine!.forecastSnapshot(label); },
+  forecast_check(snap: any, holdout: number) { progress('Checking the forecast…'); return engine!.forecastCheck(snap, holdout); },
+  forecast_csv(snap: any, holdout: number) { return engine!.forecastCsv(snap, holdout); },
   async load_demo() {
     const text = await getText('data/demo_sales.csv');
     const r: any = engine!.loadTables([{ file: 'demo_sales.csv', sheet: '', rows: parseCsv(text) }]);
