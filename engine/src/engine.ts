@@ -6,6 +6,7 @@ import { applyCap, buildCandidates, evaluateLevels, makeParams, solve, type Inp,
 import { build as buildRec, classify, reason, GROUP_NAMES, type PlanT } from './recommend';
 import { compare } from './simulation';
 import { partPhi } from './fleet';
+import { deadStock, deadSummary, deadList, DEAD_CSV_COLS, type DeadResult } from './deadstock';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
@@ -32,7 +33,7 @@ export class Engine {
     try { d = buildFromTables(tables); } catch (e: any) { return { error: String(e.message || e) }; }
     const caps = d.capabilities;
     const phi = caps.has_customer ? partPhi(d.lines, d.monthly) : new Float64Array(d.monthly.parts.length);
-    this.st = { monthly: d.monthly, master: d.master, phi, caps, audit: d.audit, stock: null };
+    this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null };
     return { caps, audit: d.audit, source: 'upload' };
   }
 
@@ -147,7 +148,7 @@ export class Engine {
     }
     const out: any = buildRec(t, p.review_period, hasStock);
     lap('decisions');
-    Object.assign(ST, { S, fc, sel, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock });
+    Object.assign(ST, { S, fc, sel, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock, dead: null });
     Object.assign(out, {
       basis, has_stock: hasStock, months: n, gap: res.gap, slack: res.slack, message: res.message,
       methods: sel ? split(['segment', 'method', 'alpha', 'parts', 'source'], sel.map(r => [r.segment, r.method, r.alpha, r.parts, r.source])) : null,
@@ -208,6 +209,53 @@ export class Engine {
     return lines.join('\n') + '\n';
   }
 
+  // ---- dead and slow stock ----
+  private deadRes(s: Record<string, any> = {}): DeadResult {
+    const ST = this.st, key = JSON.stringify(s);
+    if (!ST.dead || ST.deadKey !== key) {
+      ST.dead = deadStock(ST.monthly, ST.S, ST.lines ?? null, ST.stock, ST.plan ?? null, !!ST.caps.has_vehicle, s);
+      ST.deadKey = key;
+    }
+    return ST.dead;
+  }
+
+  dead(s: Record<string, any> = {}) {
+    const d = this.deadRes(s), out: any = deadSummary(d);
+    out.top = this.deadRows(deadList(d, { status: 'Stuck' }).rows.slice(0, 20));
+    out.material_groups = [...new Set(d.rows.filter(r => r.status !== 'Active').map(r => r.group).filter(Boolean))].sort(cmpStr);
+    return out;
+  }
+
+  deadParts(f: { status?: string; group?: string; q?: string; way?: string } = {}, s: Record<string, any> = {}) {
+    const l = deadList(this.deadRes(s), f);
+    return { total: l.total, rows: this.deadRows(l.rows.slice(0, 300)) };
+  }
+
+  private deadRows(rows: any[]) {
+    return split(DEAD_CSV_COLS.map(c => c[0]), rows.map(r => DEAD_CSV_COLS.map(([, k]) => r[k])));
+  }
+
+  deadCsv(f: { status?: string; group?: string; q?: string; way?: string } = {}, s: Record<string, any> = {}): string {
+    return toCsv(DEAD_CSV_COLS.map(c => c[0]), deadList(this.deadRes(s), f).rows.map(r => DEAD_CSV_COLS.map(([, k]) => (r as any)[k])));
+  }
+
+  /** Management overview: parts sales and gross profit by month. */
+  overview() {
+    const ST = this.st, l: Lines = ST.lines, M: Monthly = ST.monthly, caps: Caps = ST.caps;
+    const lo = M.periods[0], T = M.T;
+    const rev = new Float64Array(T), cost = new Float64Array(T), lines = new Float64Array(T);
+    for (let i = 0; i < l.n; i++) { const t = l.period[i] - lo; rev[t] += l.revenue[i]; cost[t] += l.cost[i]; lines[t]++; }
+    const last = (a: Float64Array, k: number) => a.slice(Math.max(0, T - k)).reduce((x, y) => x + y, 0);
+    const prev = (a: Float64Array, k: number) => (T >= 2 * k ? a.slice(T - 2 * k, T - k).reduce((x, y) => x + y, 0) : null);
+    const w = Math.min(12, T);
+    return {
+      months: M.periods.map(perStr), revenue: Array.from(rev), cost: Array.from(cost), lines: Array.from(lines),
+      has_price: caps.has_price, has_cost: caps.has_cost, window: w,
+      revenue_12m: last(rev, w), cost_12m: last(cost, w), revenue_prev: prev(rev, w), cost_prev: prev(cost, w),
+      parts_sold_12m: (() => { let c = 0; for (let i = 0; i < M.parts.length; i++) { let s = 0; for (let t = T - w; t < T; t++) s += M.X[i * T + t]; if (s > 0) c++; } return c; })(),
+    };
+  }
+
   analyst(b: { run?: boolean } = {}) {
     const ST = this.st, S: Seg = ST.S;
     const pts: unknown[][] = [];
@@ -256,6 +304,16 @@ export class Engine {
     };
     return { holdout: hold, fill: pivot(sim.fill), stock: pivot(sim.stock), mae: pivot(mae) };
   }
+}
+
+function toCsv(head: string[], rows: unknown[][]): string {
+  const cell = (v: unknown) => {
+    if (v == null || (typeof v === 'number' && Number.isNaN(v))) return '';
+    if (typeof v === 'number') return String(Math.round(v * 100) / 100);
+    const s = String(v);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [head.join(','), ...rows.map(r => r.map(cell).join(','))].join('\n') + '\n';
 }
 
 export function prepareInputs(seg: Seg, mu: Float64Array, sigma: Float64Array, phi: Float64Array, stock: Stock | null, p: Params, scope: number): Inp {

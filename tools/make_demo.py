@@ -77,6 +77,46 @@ ret["Order Type"] = "Z801"
 for c in ["Order Quantity", "SRP Less Discount", "Purchased Cost (w/o VAT)"]:
     ret[c] = -ret[c].abs()
 sales = pd.concat([sales, ret]).sort_values(["Invoice Creation Date", "Material"])
+
+# Dead and slow stock (added for the dead stock page). A second random stream keeps the parts above unchanged.
+# DEMO-0161..0172: last sale 12 or more months ago (dead). DEMO-0173..0182: last sale 6 to 11 months ago (slow).
+# DEMO-0183..0190: on the shelf, but no sale in the data. Many fit "Wagon F", a demo model that left the fleet.
+rng2 = np.random.default_rng(7)
+dead_rows, dead_stock = [], []
+for k in range(30):
+    n = 161 + k
+    mat = f"DEMO-{n:04d}"
+    name = f"{NAMES[n % len(NAMES)]} {chr(65 + n % 26)} (demo)"
+    cost = float(np.round(rng2.lognormal(6.8, 1.0), 2))
+    if k < 12:
+        last = int(rng2.integers(0, len(MONTHS) - 12))           # dead
+    elif k < 22:
+        last = int(rng2.integers(len(MONTHS) - 12, len(MONTHS) - 6))   # slow
+    else:
+        last = -1                                             # no sale in the data
+    model = "Wagon F" if k % 3 != 2 else MODELS[k % len(MODELS)]
+    for t in range(0, last + 1):
+        if t != last and rng2.random() > 0.35:
+            continue
+        u = int(rng2.integers(1, 4))
+        per = MONTHS[t]
+        dead_rows.append({
+            "Invoice Creation Date": f"{per.year}-{per.month:02d}-{int(rng2.integers(1, 28)):02d}",
+            "Customer Name": CUSTOMERS[int(rng2.integers(len(CUSTOMERS)))],
+            "Order Type": "Z100", "Material": mat, "Material Description": name, "Order Quantity": u,
+            "SRP Less Discount": round(u * cost * 1.35, 2), "Purchased Cost (w/o VAT)": round(u * cost, 2),
+            "Model Text 1": model, "Cancelled Billing Indicator": "",
+        })
+    salvage = round(cost * float(rng2.uniform(0.05, 0.3)), 2) if k % 2 == 0 else ""
+    dead_stock.append((mat, cost, int(rng2.integers(2, 25)), salvage))
+sales = pd.concat([sales, pd.DataFrame(dead_rows)]).sort_values(["Invoice Creation Date", "Material"], kind="stable")
+# material group (no random numbers, so the parts above stay the same)
+GROUPS = {"filter": "Filters (demo)", "oil": "Oils and fluids (demo)", "coolant": "Oils and fluids (demo)",
+          "brake": "Brake parts (demo)", "bulb": "Electrical (demo)", "fuse": "Electrical (demo)", "relay": "Electrical (demo)",
+          "sensor": "Electrical (demo)", "battery": "Electrical (demo)", "headlamp": "Body parts (demo)",
+          "bumper": "Body parts (demo)", "mirror": "Body parts (demo)", "door": "Body parts (demo)"}
+sales["Material Group Desc."] = [next((g for k, g in GROUPS.items() if k in d.lower()), "General parts (demo)")
+                                 for d in sales["Material Description"]]
 OUT.mkdir(exist_ok=True)
 sales.to_csv(OUT / "demo_sales.csv", index=False)
 
@@ -86,6 +126,9 @@ stock["lead_time"] = 1
 stock["critical"] = ["TRUE" if i < 5 else "FALSE" for i in range(len(stock))]
 stock["pack_size"] = 1
 stock["salvage_value"] = ""
+extra = pd.DataFrame(dead_stock, columns=["material", "unit_cost", "on_hand", "salvage_value"])
+extra["on_order"], extra["lead_time"], extra["critical"], extra["pack_size"] = 0, 1, "FALSE", 1
+stock = pd.concat([stock, extra], ignore_index=True)
 stock[["material", "on_hand", "on_order", "lead_time", "critical", "pack_size", "salvage_value", "unit_cost"]] \
     .to_csv(OUT / "demo_stock.csv", index=False)
 # the browser version (docs/) loads its own copy

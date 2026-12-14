@@ -1,10 +1,15 @@
-# TQA Parts Stock Planner
+# TQA Parts Planner
 
 Prepared for the Toyota Quezon Avenue parts team. Not an official Toyota product.
 
 The planner reads Parts Retail Sales (PRS) data, puts parts into groups, forecasts each part,
-and uses a MILP to select the stock level for each part. The first page gives the decisions:
-which parts to stop stocking, keep less of, keep more of, or start stocking.
+and uses a MILP to select the stock level for each part. The Stock decisions page gives the decisions:
+which parts to stop stocking, keep less of, keep more of, or start stocking. The Dead stock page lists
+the parts that do not sell, the pesos on the shelf, and what to do with each part.
+
+A switch at the top selects the view. **Management** shows an overview (parts sales, gross profit, dead
+stock), the stock decisions and a dead stock summary. **Parts team** shows the stock decisions, the full
+parts list, and the dead stock watchlist with actions and a CSV export.
 
 The planner is a static web page (`docs/`). All calculations run in the user's browser, in a
 background script (Web Worker). Uploaded files do not leave the computer. There is no server and
@@ -48,6 +53,7 @@ cd engine
 npm install
 npm run build        # writes docs/engine.js and copies vendor/highs.wasm and vendor/xlsx.full.min.js
 npm run typecheck
+npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # prints the dead stock summary
 ```
 
 | File | What it holds |
@@ -63,6 +69,7 @@ npm run typecheck
 | `src/recommend.ts` | Turns the plan into decisions and plain-language reasons. |
 | `src/simulation.ts` | Inventory replay for the test on past months. |
 | `src/fleet.ts` | Fleet-customer weight (φ). |
+| `src/deadstock.ts` | Dead and slow stock: status per part, stock value, suggested action, vehicle models that leave the fleet. |
 | `src/util.ts` | CSV reader, date reader, rounding and other helpers. |
 
 ## Demo data

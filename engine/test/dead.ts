@@ -1,0 +1,34 @@
+// Smoke test for the dead stock and overview functions: node dist/dead.mjs <sales files...> [--stock file]
+import { readFileSync } from 'node:fs';
+import loadHighs from 'highs';
+import { Engine } from '../src/engine';
+import { parseCsv } from '../src/util';
+import { readXlsx } from '../src/xlsx_fast';
+
+const args = process.argv.slice(2);
+let stock = '';
+const tables: any[] = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--stock') { stock = args[++i]; continue; }
+  const f = args[i], base = f.split('/').pop()!;
+  if (/\.csv$/i.test(f)) tables.push({ file: base, sheet: '', rows: parseCsv(readFileSync(f, 'utf8')) });
+  else { const b = readFileSync(f); tables.push(...await readXlsx(base, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))); }
+}
+const E = new Engine(await loadHighs());
+const lr: any = E.loadTables(tables);
+if (lr.error) throw new Error(lr.error);
+if (stock) console.log('stock', E.loadStock(readFileSync(stock, 'utf8')));
+const r: any = E.run({});
+if (r.error) throw new Error(r.error);
+const t0 = performance.now();
+const d: any = E.dead({});
+console.log('dead ms', Math.round(performance.now() - t0));
+const { top, ...rest } = d;
+console.log(JSON.stringify(rest, null, 1));
+console.log(top.columns.join(' | '));
+for (const row of top.data.slice(0, 8)) console.log(row.join(' | '));
+const l: any = E.deadParts({ status: 'At risk' });
+console.log('at risk', l.total, l.rows.data.slice(0, 3));
+console.log(E.deadCsv({}).split('\n').slice(0, 3).join('\n'));
+const o: any = E.overview();
+console.log('overview', o.revenue_12m, o.cost_12m, o.revenue_prev, o.parts_sold_12m, o.months.length);
