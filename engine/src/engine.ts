@@ -327,9 +327,9 @@ export class Engine {
     return saleToService(this.st.lines, this.st.veh, Number.isFinite(s.min_months) ? s.min_months : 3);
   }
 
-  /** Line sales and cost for the money pages, rebuilt when the file gives unit values (see amounts.ts). */
+  /** Line sales and cost for the money pages (the pipeline rebuilds them when the file gives unit values, see amounts.ts). */
   amounts(): Amounts {
-    if (!this.st.amounts) this.st.amounts = lineAmounts(this.st.lines);
+    if (!this.st.amounts) this.st.amounts = lineAmounts(this.st.lines, this.st.audit ?? {});
     return this.st.amounts;
   }
 
