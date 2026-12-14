@@ -45,7 +45,9 @@ export const REQUIRED_HELP = "Each file needs a part number column (for example 
 const USED = ['invoice_date', 'period_col', 'billing_date', 'customer_code', 'customer_name', 'material', 'material_desc',
   'material_group_desc', 'qty', 'net_sales', 'cost', 'cancel_flag', 'model_text',
   // vehicle fields for the retention page (not used by the planner)
-  'vin', 'plate', 'km', 'job_desc', 'order_type'] as const;
+  'vin', 'plate', 'km', 'job_desc', 'order_type',
+  // list price and discount for the margin check (not used by the planner)
+  'srp', 'discount'] as const;
 type Col = typeof USED[number];
 
 interface Frame { n: number; cols: Record<Col, Cell[]>; file: string; sheet: string; sheetPeriod: number[] }
@@ -113,6 +115,8 @@ export interface Lines {
   customer_code: Cell[]; customer_name: Cell[]; vehicle_model: string[]; vehicle_family: string[];
   /** Month of the invoice date (else the sheet month), and the vehicle fields. Used by retention only. */
   visit_period: Int32Array; vin: Cell[]; plate: Cell[]; km: Float64Array; job_desc: Cell[]; order_type: Cell[];
+  /** Line list price (SRP) and discount amount, NaN when the file has no such column. Used by the margin check only. */
+  srp: Float64Array; discount: Float64Array;
 }
 export interface Monthly { parts: string[]; periods: number[]; T: number; X: Float64Array }
 export interface Master {
@@ -229,6 +233,7 @@ function cleanLines(frames: Frame[]): { lines: Lines; audit: Record<string, any>
     vin: rows.map(r => r.f.cols.vin[r.i]), plate: rows.map(r => r.f.cols.plate[r.i]),
     km: Float64Array.from(rows, r => toNum(r.f.cols.km[r.i])),
     job_desc: rows.map(r => r.f.cols.job_desc[r.i]), order_type: rows.map(r => r.f.cols.order_type[r.i]),
+    srp: Float64Array.from(rows, r => toNum(r.f.cols.srp[r.i])), discount: Float64Array.from(rows, r => toNum(r.f.cols.discount[r.i])),
   };
   rows.forEach((r, j) => {
     const q = toNum(r.f.cols.qty[r.i]);

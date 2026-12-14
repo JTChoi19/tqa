@@ -94,6 +94,13 @@ const api: Record<string, (...a: any[]) => any> = {
   ret(s: any) { return engine!.ret(s); },
   ret_parts(f: any, s: any) { return engine!.retParts(f, s); },
   ret_csv(f: any, s: any) { return engine!.retCsv(f, s); },
+  what_if(base: any, variants: any[]) { progress('Calculating the what-if plans…'); return engine!.whatIf(base, variants); },
+  mix(s: any) { return engine!.mix(s); },
+  mix_parts(f: any, s: any) { return engine!.mixParts(f, s); },
+  mix_csv(f: any, s: any) { return engine!.mixCsv(f, s); },
+  flags(s: any) { return engine!.flags(s); },
+  pms(s: any, r: any) { return engine!.pms(s, r); },
+  pms_csv(s: any, r: any) { return engine!.pmsCsv(s, r); },
   analyst(b: any) { if (b?.run) progress('Testing the plan on past months…'); return engine!.analyst(b); },
 };
 

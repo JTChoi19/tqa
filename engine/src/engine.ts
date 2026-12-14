@@ -10,6 +10,10 @@ import { retention, retList, RET_COLS, type RetResult } from './retention';
 import { snapshotOf, holdoutSnapshot, checkForecast, CHECK_COLS, type Snapshot } from './forecastcheck';
 import { readVehicleSales, saleToService } from './vehsales';
 import { deadStock, deadSummary, deadList, DEAD_CSV_COLS, type DeadResult } from './deadstock';
+import { salesMix, mixList, MIX_COLS, type MixResult } from './classes';
+import { dataFlags } from './dataflags';
+import { lineAmounts, type Amounts } from './amounts';
+import { pmsParts, PMS_COLS } from './pmsparts';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
@@ -66,31 +70,41 @@ export class Engine {
     return { rows: parts.length, matched, unmatched: parts.length - matched, columns: head.filter((_, i) => i !== mi) };
   }
 
-  run(s: Record<string, any> = {}) {
+  /** Make the plan. With commit = false (what-if), the forecasts of the last plan are used again and the session is not changed. */
+  run(s: Record<string, any> = {}, commit = true) {
     const ST = this.st, M: Monthly = ST.monthly, caps: Caps = ST.caps, master: Master = ST.master;
     const n = M.T;
     const tm: Record<string, number> = {};
     let t0 = performance.now();
     const lap = (k: string) => { const t = performance.now(); tm[k] = Math.round(t - t0); t0 = t; };
-    const S = segment(M, master, { nonmoving_months: Math.min(12, Math.max(2, n - 1)), new_part_months: Math.min(6, Math.max(1, Math.floor(n / 3))) });
+    let S: Seg, sel: SelRow[] | null = null, fc: Fc, sigma: Float64Array;
     const beta = 0.1;
-    let sel: SelRow[] | null = null, fc: Fc;
-    if (caps.forecast_selection) {
-      sel = selectMethods(M, S.pattern, caps.holdout, beta);
-      fc = forecastSelected(M, S.pattern, sel, beta);
-    } else fc = forecastByAssignment(M, S.method, 0.3, beta);
-    lap('groups_and_forecasts');
-    const sigma = residualSigma(M, fc, n >= 8 ? 3 : 1);
-    for (let i = 0; i < sigma.length; i++) if (Number.isNaN(sigma[i])) sigma[i] = Math.sqrt(Math.max(fc.next[i], 0));
-    if (!caps.has_cost) { S.unit_cost.fill(1); S.unit_margin.fill(0.25); }
-    const med = median([...S.unit_cost]);
-    for (let i = 0; i < S.unit_cost.length; i++) {
-      if (Number.isNaN(S.unit_cost[i])) S.unit_cost[i] = Number.isNaN(med) ? 1 : med;
-      if (Number.isNaN(S.unit_margin[i])) S.unit_margin[i] = 0;
+    if (!commit && ST.fc) ({ S, sel, fc, sigma } = ST);
+    else {
+      S = segment(M, master, { nonmoving_months: Math.min(12, Math.max(2, n - 1)), new_part_months: Math.min(6, Math.max(1, Math.floor(n / 3))) });
+      if (caps.forecast_selection) {
+        sel = selectMethods(M, S.pattern, caps.holdout, beta);
+        fc = forecastSelected(M, S.pattern, sel, beta);
+      } else fc = forecastByAssignment(M, S.method, 0.3, beta);
+      lap('groups_and_forecasts');
+      sigma = residualSigma(M, fc, n >= 8 ? 3 : 1);
+      for (let i = 0; i < sigma.length; i++) if (Number.isNaN(sigma[i])) sigma[i] = Math.sqrt(Math.max(fc.next[i], 0));
+      if (!caps.has_cost) { S.unit_cost.fill(1); S.unit_margin.fill(0.25); }
+      const med = median([...S.unit_cost]);
+      for (let i = 0; i < S.unit_cost.length; i++) {
+        if (Number.isNaN(S.unit_cost[i])) S.unit_cost[i] = Number.isNaN(med) ? 1 : med;
+        if (Number.isNaN(S.unit_margin[i])) S.unit_margin[i] = 0;
+      }
     }
     const p = makeParams(s);
     const stock: Stock | null = ST.stock;
     const inp = prepareInputs(S, fc.next, sigma, ST.phi, stock, p, Math.trunc(s.scope ?? 12));
+    // what-if: delivery takes lead_delta months longer (or shorter) for every part
+    const dl = Number(s.lead_delta) || 0;
+    if (dl) {
+      p.lead_time = Math.max(0, p.lead_time + dl);
+      if (inp.lead_time) inp.lead_time = inp.lead_time.map(v => (Number.isNaN(v) ? v : Math.max(0, v + dl)));
+    }
     lap('inputs');
     const candAll = buildCandidates(inp, p);
     const cand = applyCap(candAll, inp, p);
@@ -151,13 +165,23 @@ export class Engine {
     }
     const out: any = buildRec(t, p.review_period, hasStock);
     lap('decisions');
-    Object.assign(ST, { S, fc, sigma, sel, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock, dead: null });
+    if (!commit) return { headline: out.headline, actions: out.actions.map((a: any) => ({ action: a.action, parts: a.parts })), slack: res.slack, timing_ms: tm };
+    Object.assign(ST, { S, fc, sigma, sel, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock, dead: null, pms: null });
     Object.assign(out, {
       basis, has_stock: hasStock, months: n, gap: res.gap, slack: res.slack, message: res.message,
       methods: sel ? split(['segment', 'method', 'alpha', 'parts', 'source'], sel.map(r => [r.segment, r.method, r.alpha, r.parts, r.source])) : null,
       next_period: perStr(M.periods[n - 1] + 1), timing_ms: tm,
     });
     return out;
+  }
+
+  /** What-if: the plan with other settings. Each variant is merged into the base settings. The session plan does not change. */
+  whatIf(base: Record<string, any>, variants: Record<string, any>[]) {
+    if (!this.st.plan) return { error: 'Make a plan first.' };
+    return variants.map(v => {
+      const r: any = this.run({ ...base, ...v }, false);
+      return r.error ? { settings: v, error: r.error } : { settings: v, ...r };
+    });
   }
 
   parts(f: { action?: string; group?: string; list?: string; q?: string } = {}) {
@@ -303,18 +327,77 @@ export class Engine {
     return saleToService(this.st.lines, this.st.veh, Number.isFinite(s.min_months) ? s.min_months : 3);
   }
 
+  /** Line sales and cost for the money pages, rebuilt when the file gives unit values (see amounts.ts). */
+  amounts(): Amounts {
+    if (!this.st.amounts) this.st.amounts = lineAmounts(this.st.lines);
+    return this.st.amounts;
+  }
+
+  // ---- sales mix: Pareto, ABC-XYZ and margin ----
+  private mixRes(s: Record<string, any> = {}): MixResult {
+    const ST = this.st, key = JSON.stringify(s);
+    if (!ST.mix || ST.mixKey !== key) { ST.mix = salesMix(ST.lines, this.amounts(), ST.monthly, ST.master.description, s); ST.mixKey = key; }
+    return ST.mix;
+  }
+
+  mix(s: Record<string, any> = {}) {
+    const { rows, ...m } = this.mixRes(s) as any;
+    m.top = split(MIX_COLS.map(c => c[0]), (rows as any[]).slice(0, 20).map(r => MIX_COLS.map(([, k]) => r[k])));
+    return m;
+  }
+
+  mixParts(f: Record<string, string> = {}, s: Record<string, any> = {}) {
+    const l = mixList(this.mixRes(s), f);
+    return { total: l.total, rows: split(MIX_COLS.map(c => c[0]), l.rows.slice(0, 300).map(r => MIX_COLS.map(([, k]) => r[k]))) };
+  }
+
+  mixCsv(f: Record<string, string> = {}, s: Record<string, any> = {}): string {
+    return toCsv(MIX_COLS.map(c => c[0]), mixList(this.mixRes(s), f).rows.map(r => MIX_COLS.map(([, k]) => r[k])));
+  }
+
+  // ---- data check ----
+  flags(s: Record<string, any> = {}) {
+    return dataFlags(this.st.lines, this.amounts(), this.st.monthly, this.st.audit ?? {}, this.st.master.description, s);
+  }
+
+  // ---- R6: parts for the coming PMS visits ----
+  private pmsRes(s: Record<string, any> = {}, r: Record<string, any> = {}) {
+    const ST = this.st, key = JSON.stringify([s, r]);
+    if (!ST.pms || ST.pmsKey !== key) {
+      const fc: Fc = ST.fc, M: Monthly = ST.monthly;
+      const f = new Map(M.parts.map((p, i) => [p, fc.next[i]])), d = new Map(M.parts.map((p, i) => [p, String(ST.master.description[i] ?? '')]));
+      ST.pms = pmsParts(ST.lines, this.retRes(r), f, d, s); ST.pmsKey = key;
+    }
+    return ST.pms;
+  }
+
+  pms(s: Record<string, any> = {}, r: Record<string, any> = {}) {
+    const { rows, ...o } = this.pmsRes(s, r) as any;
+    if (!o.ok) return o;
+    o.top = split(PMS_COLS.map(c => c[0]), (rows as any[]).slice(0, 300).map(x => PMS_COLS.map(([, k]) => x[k])));
+    o.parts = rows.length;
+    return o;
+  }
+
+  pmsCsv(s: Record<string, any> = {}, r: Record<string, any> = {}): string {
+    const o: any = this.pmsRes(s, r);
+    if (!o.ok) return '';
+    return toCsv(PMS_COLS.map(c => c[0]), o.rows.map((x: any) => PMS_COLS.map(([, k]) => x[k])));
+  }
+
   /** Management overview: parts sales and gross profit by month. */
   overview() {
     const ST = this.st, l: Lines = ST.lines, M: Monthly = ST.monthly, caps: Caps = ST.caps;
     const lo = M.periods[0], T = M.T;
     const rev = new Float64Array(T), cost = new Float64Array(T), lines = new Float64Array(T);
-    for (let i = 0; i < l.n; i++) { const t = l.period[i] - lo; rev[t] += l.revenue[i]; cost[t] += l.cost[i]; lines[t]++; }
+    const am = this.amounts();
+    for (let i = 0; i < l.n; i++) { const t = l.period[i] - lo; rev[t] += am.revenue[i]; cost[t] += am.cost[i]; lines[t]++; }
     const last = (a: Float64Array, k: number) => a.slice(Math.max(0, T - k)).reduce((x, y) => x + y, 0);
     const prev = (a: Float64Array, k: number) => (T >= 2 * k ? a.slice(T - 2 * k, T - k).reduce((x, y) => x + y, 0) : null);
     const w = Math.min(12, T);
     return {
       months: M.periods.map(perStr), revenue: Array.from(rev), cost: Array.from(cost), lines: Array.from(lines),
-      has_price: caps.has_price, has_cost: caps.has_cost, window: w,
+      has_price: caps.has_price, has_cost: caps.has_cost, window: w, per_unit: am.per_unit,
       revenue_12m: last(rev, w), cost_12m: last(cost, w), revenue_prev: prev(rev, w), cost_prev: prev(cost, w),
       parts_sold_12m: (() => { let c = 0; for (let i = 0; i < M.parts.length; i++) { let s = 0; for (let t = T - w; t < T; t++) s += M.X[i * T + t]; if (s > 0) c++; } return c; })(),
     };

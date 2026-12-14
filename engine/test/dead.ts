@@ -50,3 +50,25 @@ if (vehFiles.length) {
   const vr: any = E.vehicleReport({});
   console.log(JSON.stringify({ ...vr, by_month: vr.by_month.slice(-6) }));
 }
+// ---- phase 4 ----
+const t3 = performance.now();
+const wi: any = E.whatIf({}, [{}, { service_target: 0.9 }, { service_target: 0.98 }, { lead_time: 2 }, { budget: r.headline.value_rec * 0.8 }]);
+console.log('what-if ms', Math.round(performance.now() - t3));
+for (const w of wi) console.log('whatif', JSON.stringify(w.settings), w.error ?? '', Math.round(w.headline?.ready_rec * 1000) / 10, Math.round(w.headline?.value_rec), w.headline?.lines_rec, 'slack', w.slack);
+console.log('base', Math.round(r.headline.ready_rec * 1000) / 10, Math.round(r.headline.value_rec), r.headline.lines_rec, 'now value', Math.round(r.headline.value_now));
+const t4 = performance.now();
+const mx: any = E.mix({});
+console.log('mix ms', Math.round(performance.now() - t4));
+const { top: mtop, curve, ...mrest } = mx;
+console.log(JSON.stringify({ ...mrest, groups: mrest.groups.slice(0, 4) }));
+console.log('curve pts', curve.length, curve.slice(0, 3), mtop.data.slice(0, 2));
+console.log('flagged', E.mixParts({ flag: 'Any' }).total, E.mixCsv({ flag: 'Sold below cost' }).split('\n').slice(0, 2));
+const t5 = performance.now();
+const fl: any = E.flags({});
+console.log('flags ms', Math.round(performance.now() - t5));
+for (const f of fl.flags) console.log('flag', f.key, f.level, f.count, f.detail.slice(0, 200));
+console.log('spikes', fl.spike_count, fl.spikes.slice(0, 3));
+const t6 = performance.now();
+const pm: any = E.pms({});
+console.log('pms ms', Math.round(performance.now() - t6));
+console.log(JSON.stringify({ ...pm, top: pm.top ? pm.top.data.slice(0, 5) : null }));
