@@ -314,7 +314,7 @@ export function supplyReport(files: SupplyFiles, s: Supply): SupplyReport {
       from: Number.isNaN(lo) ? '' : dayStr(lo), to: Number.isNaN(hi) ? '' : dayStr(hi), missing_months: miss });
     if (miss.length) notes.push({ level: 'warn', text: `${KIND_LABEL[kind]}: there are no lines for ${miss.join(', ')}. Get this data again if you can. The other months are used.` });
     const tot = fs.reduce((a, f) => a + f.sheets.reduce((b, x) => b + x.totals, 0), 0);
-    if (tot) notes.push({ level: 'info', text: `${KIND_LABEL[kind]}: ${commas(tot)} total rows were not counted.` });
+    if (tot) notes.push({ level: 'info', text: `${KIND_LABEL[kind]}: ${commas(tot)} total ${tot === 1 ? 'row was' : 'rows were'} not counted.` });
     for (const f of fs) notes.push(...f.notes);
   }
   let open: SupplyReport['open'] = null, match: SupplyReport['match'] = null, stock: SupplyReport['stock'] = null;
