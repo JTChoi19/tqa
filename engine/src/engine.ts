@@ -9,13 +9,13 @@ import { partPhi } from './fleet';
 import { retention, retList, RET_COLS, type RetResult } from './retention';
 import { snapshotOf, holdoutSnapshot, checkForecast, CHECK_COLS, type Snapshot } from './forecastcheck';
 import { readVehicleSales, saleToService } from './vehsales';
-import { deadStock, deadSummary, deadList, clearRows, countRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
+import { deadStock, deadSummary, deadList, clearRows, recentRows, countRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
 import { salesMix, mixList, MIX_COLS, type MixResult } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
 import { pmsParts, PMS_COLS } from './pmsparts';
 import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, receivedIn, DAYS_PER_MONTH, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
-import { openList, OPEN_COLS, RISK_COLS, supplyPage, supplySummary, type OpenFilter } from './supplypage';
+import { openList, OPEN_COLS, ORDER_COLS, orderRows, supplyPage, supplySummary, type OpenFilter } from './supplypage';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
@@ -465,15 +465,18 @@ export class Engine {
     return toCsv(PMS_COLS.map(c => c[0]), o.rows.map((x: any) => PMS_COLS.map(([, k]) => x[k])));
   }
 
-  // ---- supply page: parts that can run out, late deliveries, old open orders ----
+  // ---- order page: parts to order, late deliveries, parts not to order again ----
   private supplyRes() {
     if (!this.supply) return null;
     const S: Seg | undefined = this.st.S, idx = new Map((S?.parts ?? []).map((p, i) => [p, i]));
-    return supplyPage(this.supply, this.lead, this.st.hasStock ? this.st.plan : null, p => S?.movement[idx.get(p) ?? -1] === 'Fast-moving');
+    const M: Monthly | undefined = this.st.monthly;
+    const sold_6m = (p: string) => { const i = idx.get(p); let n = 0; if (M && i !== undefined) for (let t = Math.max(0, M.T - 6); t < M.T; t++) n += M.X[i * M.T + t]; return n; };
+    return supplyPage(this.supply, this.lead, this.st.hasStock ? this.st.plan : null, p => S?.movement[idx.get(p) ?? -1] === 'Fast-moving',
+      { review_days: (this.st.p?.review_period ?? 0.25) * DAYS_PER_MONTH, sold_6m });
   }
   supplyView() {
     const d = this.supplyRes();
-    return d && { ...supplySummary(d), risk: split([...RISK_COLS], d.risk.map(r => RISK_COLS.map(k => r[k]))) };
+    return d && { ...supplySummary(d), orders: split([...ORDER_COLS], orderRows(d).map(r => ORDER_COLS.map(k => r[k]))) };
   }
   openOrders(f: OpenFilter = {}) {
     const d = this.supplyRes();
@@ -482,7 +485,9 @@ export class Engine {
     return { total: l.length, value: l.reduce((a, r) => a + r.value, 0), rows: split([...OPEN_COLS], l.slice(0, 300).map(r => OPEN_COLS.map(k => r[k]))) };
   }
   openCsv(f: OpenFilter = {}): string { const d = this.supplyRes(); return d ? toCsv([...OPEN_COLS], openList(d, f).map(r => OPEN_COLS.map(k => r[k]))) : ''; }
-  riskCsv(): string { const d = this.supplyRes(); return d ? toCsv([...RISK_COLS], d.risk.map(r => RISK_COLS.map(k => r[k]))) : ''; }
+  orderCsv(): string { const d = this.supplyRes(); return d ? toCsv([...ORDER_COLS], orderRows(d).map(r => ORDER_COLS.map(k => r[k]))) : ''; }
+  /** Parts that came in again in the last 12 months but do not move. */
+  stopList(s: Record<string, any> = {}) { return this.deadRows(recentRows(this.deadRes(s))); }
 
   /** Management overview: parts sales and gross profit by month. */
   overview() {

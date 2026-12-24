@@ -170,6 +170,10 @@ const sumBy = (rows: DeadRow[], f: (r: DeadRow) => number | null) => rows.reduce
 const stuck = (r: DeadRow) => isStuck(r.status);
 const onShelf = (r: DeadRow, hasOH: boolean) => !hasOH || (r.on_hand ?? 0) > 0;
 
+/** Parts that came in again in the last 12 months and are still on the shelf, but do not sell: the parts not to order again. */
+export const recentRows = (d: DeadResult) => d.rows.filter(r => stuck(r) && onShelf(r, d.has_on_hand) && (r.recent_units ?? 0) > 0)
+  .sort((a, b) => (b.recent_value ?? 0) - (a.recent_value ?? 0) || cmpStr(a.material, b.material));
+
 export function deadSummary(d: DeadResult) {
   const H = d.has_on_hand;
   const shelf = d.rows.filter(r => onShelf(r, H));
@@ -178,7 +182,7 @@ export function deadSummary(d: DeadResult) {
     return { status: s, help: STATUS_HELP[s], parts: g.length, value: H ? sumBy(g, r => r.value) : null };
   });
   const st = shelf.filter(stuck);
-  const recent = st.filter(r => (r.recent_units ?? 0) > 0);
+  const recent = recentRows(d);
   const free = clearRows(d);
   const total = H ? sumBy(d.rows, r => r.value) : null;
   return {
