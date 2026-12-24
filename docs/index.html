@@ -420,7 +420,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
         <li>Use Excel (.xlsx) or CSV files. You can load many files at the same time.</li>
         <li>Make sure that each file has the columns in the table below. The names can be different. The planner finds most names.</li>
       </ol>
-      <div class="drop" id="dropSales"><p style="margin:0 0 10px">Drop sales files here, or</p><input type="file" id="fileSales" aria-labelledby="hSales" multiple accept=".xlsx,.xls,.csv"></div>
+      <div class="drop" id="dropSales"><p style="margin:0 0 10px">Drop sales files here, or</p><input type="file" id="fileSales" aria-labelledby="hSales" multiple accept=".xlsx,.xlsm,.csv"></div>
       <h2 class="sec" id="hStock">2. Stock, orders and receipts (optional)</h2>
       <p class="sub">Load these files as SAP exports them. The planner finds the type of each file from its column names. You can load all of them at the same time.</p>
       <ul class="steps">
@@ -428,13 +428,17 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
         <li><b>Purchase orders:</b> shows the units that are on order. Order lines that are open for more than 90 days are not counted.</li>
         <li><b>Goods receipts:</b> the planner compares them with the orders and shows the months that are missing.</li>
       </ul>
-      <div class="drop" id="dropStock"><p style="margin:0 0 10px">Drop stock, order and receipt files here, or</p><input type="file" id="fileStock" aria-labelledby="hStock" multiple accept=".xlsx,.xls,.csv"></div>
+      <div class="drop" id="dropStock"><p style="margin:0 0 10px">Drop stock, order and receipt files here, or</p><input type="file" id="fileStock" aria-labelledby="hStock" multiple accept=".xlsx,.xlsm,.csv"></div>
       <p class="note">If you do not have the SAP stock file, use the stock file template.</p>
       <div class="row"><button type="button" class="btn sec" id="dlTpl" hidden>Download stock file template</button><button type="button" class="btn sec" id="copyTpl">Copy stock file template</button><span class="note" id="tplNote" role="status"></span></div>
       <h2 class="sec" id="hVeh">3. Vehicle sales (optional)</h2>
       <p class="sub">Add the dealer wholesale report or the vehicle releases file (CSV or Excel). The Customer retention page then shows how many sold vehicles came for their first service. The file needs a Frame # (VIN) or a CS No. column, and a date.</p>
-      <div class="drop" id="dropVeh"><input type="file" id="fileVeh" aria-labelledby="hVeh" multiple accept=".xlsx,.xls,.csv"></div>
-      <h2 class="sec">4. Or try the demo data</h2>
+      <div class="drop" id="dropVeh"><input type="file" id="fileVeh" aria-labelledby="hVeh" multiple accept=".xlsx,.xlsm,.csv"></div>
+      <h2 class="sec">4. Remember the data (optional)</h2>
+      <p class="sub">The planner can keep your files and settings in this browser, so you do not load them at each visit. They are not sent to a server. Do not use this on a computer that other people share.</p>
+      <label class="chk"><input type="checkbox" id="keep"> Remember my files and settings on this computer</label>
+      <div class="row"><button type="button" class="btn sec" id="keepClear" hidden>Delete the saved files and settings</button><span class="note" id="keepNote" role="status"></span></div>
+      <h2 class="sec">5. Or try the demo data</h2>
       <p class="sub">The demo data is fake. It has 190 invented parts (DEMO-0001 to DEMO-0190) and 18 months of invented sales. Some parts stopped selling, so the Dead stock page has examples. It also has 400 invented vehicles with PMS visits for the Customer retention page. Use it to see how the planner works.</p>
       <div class="row"><button type="button" class="btn sec" id="useDemo">Try the demo sales data</button><button type="button" class="btn sec" id="useDemoStock">Add the demo stock file</button><button type="button" class="btn sec" id="useDemoSupply">Add the demo orders, receipts and stock</button><button type="button" class="btn sec" id="useDemoVeh">Add the demo vehicle sales file</button></div>
       <div id="loadMsg"></div>
@@ -864,12 +868,13 @@ function renderVeh(){
   table('vsPay',{columns:['Payment','Sold','Came back %','1,000 km %'],data:rows(v.by_payment)},fm);
 }
 async function loadVeh(files){if(!files.length||!LIVE)return;
-  const data=[];for(const f of files)data.push({name:f.name,data:await f.arrayBuffer()});
+  let held;try{held=await bytes(files)}catch(e){fault(e);return}
+  const data=copyOf(held);
   busy(true,'Reading the vehicle sales file…');let r=null;
   try{r=await ask('load_vehicles',[data],data.map(d=>d.data))}catch(e){fault(e)}finally{busy(false)}
   if(!r)return;if(r.error){loadMsg(esc(r.error));return}
   loadMsg(`Vehicle sales: ${int(r.vehicles)} vehicles read. ${r.has_vin?'The file has a VIN (Frame #) column.':'The file has no VIN column, so the page matches by CS number only.'} See Customer retention.`,true);
-  await refreshVeh();renderReady(window.CAPS);renderOverview()}
+  await hold('vehicles',held);await refreshVeh();if(RUN){renderReady(window.CAPS);renderOverview()}}
 
 /* ----------- forecast check ----------- */
 const FCKEY='tqa_forecasts_v1';let FCLAST=null,DATA_END='';
@@ -1016,9 +1021,11 @@ function supplyMsg(r,demo){const ig=(r.ignored||[]).length?` These files were no
 async function supplyDone(r,demo){if(!r)return;if(r.error){loadMsg(esc(r.error));return}
   renderSupply(r.supply);if(window.CAPS&&r.stock){if(!(await runAll()))return;renderReady(window.CAPS)}supplyMsg(r,demo)}
 async function loadSupply(files){if(!files.length||!LIVE)return;
-  const data=[];for(const f of files)data.push({name:f.name,data:await f.arrayBuffer()});
+  let held;try{held=await bytes(files)}catch(e){fault(e);return}
+  const data=copyOf(held);
   busy(true,'Reading files…');let r=null;
   try{r=await ask('load_supply',[data],data.map(d=>d.data))}catch(e){console.error(e);fault(e)}finally{busy(false)}
+  if(r&&!r.error){const ig=new Set(r.ignored||[]);await holdSupply(held.filter(f=>!ig.has(f.name)))}
   await supplyDone(r)}
 
 /* ----------- parts for coming PMS visits ----------- */
@@ -1163,7 +1170,7 @@ function boot(){
   try{W=new Worker('engine.js',{type:'module'})}catch(e){fail('could not start',e);return}
   W.onmessage=e=>{const m=e.data;
     if(m.type==='progress'){$('busy').textContent=m.text;return}
-    if(m.type==='ready'){LIVE=true;engine('ready','on');document.querySelectorAll(LOCKED).forEach(b=>b.disabled=false);$('emptyNote').textContent='The calculator is ready.';return}
+    if(m.type==='ready'){LIVE=true;engine('ready','on');document.querySelectorAll(LOCKED).forEach(b=>b.disabled=false);$('emptyNote').textContent='The calculator is ready.';restore();return}
     if(m.type==='failed'){fail('could not start',m.error+' Check that the vendor folder (highs.wasm) is next to index.html.');return}
     const p=PENDING.get(m.id);if(!p)return;PENDING.delete(m.id);if('error' in m)p.rej(new Error(m.error));else p.res(m.result)};
   W.onerror=e=>{e.preventDefault();fail('could not start',(e.message||'engine.js did not load')+'. Check that engine.js is next to index.html.')};
@@ -1239,31 +1246,77 @@ live(loadParts,'fQ','fAction','fGroup','fList');
 $('apply').onclick=async()=>{const bad=checkFields();
   if(bad.length){$('setNote').textContent=`${plural(bad.length,'value')} to correct: ${bad.map(([e])=>fieldName(e)).join('; ')}. The plan did not change.`;bad[0][0].focus();return}
   $('setNote').textContent='';const old=APPLIED;APPLIED=readFields();COSTS_OK=$('costsOk').checked;
-  if(!RUN){$('setNote').textContent='The settings are saved for the next plan. Load data to make a plan.';return}
-  if(await runAll()){go('decisions',true);say('The plan is updated with the new settings.')}else APPLIED=old};
+  if(!RUN){await keepSettings();$('setNote').textContent='The settings are saved for the next plan. Load data to make a plan.';return}
+  if(await runAll()){await keepSettings();go('decisions',true);say('The plan is updated with the new settings.')}else APPLIED=old};
 FIELDS.forEach(e=>e.addEventListener('input',()=>{if(e.getAttribute('aria-invalid'))checkFields()}));
-$('costsOk').onchange=()=>{COSTS_OK=$('costsOk').checked;$('costMsg').hidden=COSTS_OK;if(RUN)renderRun(RUN)};
+$('costsOk').onchange=()=>{COSTS_OK=$('costsOk').checked;$('costMsg').hidden=COSTS_OK;keepSettings();if(RUN)renderRun(RUN)};
 $('reset').onclick=()=>{document.querySelectorAll('#settings input[type=number]').forEach(e=>e.value=e.defaultValue);checkFields();$('setNote').textContent='The default values are in the fields. Select "Apply settings" to use them.'};
 $('runBt').onclick=()=>renderHow(true);
-async function loadSales(files){
-  if(!files.length||!LIVE)return;
-  const data=[];for(const f of files)data.push({name:f.name,data:await f.arrayBuffer()});
+/* ----------- remember the data (off until the user selects it) ----------- */
+/* IndexedDB holds the original files by kind, and the settings. Stock, orders and receipts are a list of loads, because the last stock file must win when they load again. */
+const HELD={};
+const store=(mode,work)=>new Promise((res,rej)=>{let q;try{q=indexedDB.open('tqa',1)}catch(e){rej(e);return}
+  q.onupgradeneeded=()=>q.result.createObjectStore('kept');q.onerror=()=>rej(q.error);
+  q.onsuccess=()=>{const db=q.result,t=db.transaction('kept',mode),r=work(t.objectStore('kept'));
+    t.oncomplete=()=>{db.close();res(r&&r.result)};t.onabort=t.onerror=()=>{db.close();rej(t.error||new Error('not saved'))}}});
+const KIND={sales:'sales',supply:'stock, orders and receipts',vehicles:'vehicle sales'};
+async function keepStatus(msg){let k=[];try{k=await store('readonly',s=>s.getAllKeys())}catch(e){}
+  const kinds=k.filter(x=>x!=='settings').map(x=>KIND[x]||x);$('keepClear').hidden=!k.length;
+  $('keepNote').textContent=msg||($('keep').checked?(kinds.length?`Saved in this browser: ${kinds.join(', ')}, and the settings.`:'The planner saves the next files that you load.'):'')}
+const keepFail=e=>keepStatus(e&&e.name==='QuotaExceededError'?'The browser has no space for these files. They are not saved.':'The browser did not save the files. A private window does not allow it.');
+async function keepFiles(kind){if(!$('keep').checked||!HELD[kind])return;try{await store('readwrite',s=>s.put(HELD[kind],kind));await keepStatus()}catch(e){await keepFail(e)}}
+async function keepSettings(){if(!$('keep').checked)return;try{await store('readwrite',s=>s.put({values:APPLIED,costsOk:COSTS_OK},'settings'))}catch(e){await keepFail(e)}}
+const hold=(kind,files)=>{HELD[kind]=files;return keepFiles(kind)};
+const holdSupply=files=>{const names=new Set(files.map(f=>f.name));return hold('supply',[...(HELD.supply||[]).map(b=>b.filter(f=>!names.has(f.name))).filter(b=>b.length),files])};
+async function dropSupply(){delete HELD.supply;if(!$('keep').checked)return;try{await store('readwrite',s=>s.delete('supply'));await keepStatus()}catch(e){await keepStatus('The browser did not delete the saved files.')}}
+async function replaySupply(){let sup=null;for(const b of HELD.supply||[]){const v=copyOf(b);busy(true,'Reading files…');
+  try{const r=await ask('load_supply',[v],v.map(d=>d.data));if(r.error)fault(r.error);else sup=r.supply}catch(e){fault(e)}finally{busy(false)}}return sup}
+const bytes=async files=>{const d=[];for(const f of files)d.push({name:f.name,data:await f.arrayBuffer()});return d};
+/* The calculator takes the bytes it gets, so give it a copy. */
+const copyOf=files=>files.map(f=>({name:f.name,data:f.data.slice(0)}));
+$('keep').onchange=async()=>{if(!$('keep').checked){await forget();return}
+  await keepSettings();for(const k of Object.keys(HELD))await keepFiles(k)};
+async function forget(){try{await store('readwrite',s=>s.clear());$('keep').checked=false;await keepStatus('The saved files and settings are deleted. The data stays open until you close or reload the page.')}
+  catch(e){await keepStatus('The browser did not delete the saved files. Clear the site data in the browser settings.')}}
+$('keepClear').onclick=async()=>{await forget();$('keep').focus()};
+async function restore(){let kept={};
+  try{const keys=await store('readonly',s=>s.getAllKeys());for(const k of keys)kept[k]=await store('readonly',s=>s.get(k))}catch(e){return}
+  if(!Object.keys(kept).length)return;
+  $('keep').checked=true;
+  if(kept.settings){for(const e of FIELDS)if(e.id in kept.settings.values)e.value=kept.settings.values[e.id];
+    if(checkFields().length){FIELDS.forEach(e=>e.value=e.defaultValue);checkFields()}
+    APPLIED=readFields();wiReset();COSTS_OK=!!kept.settings.costsOk;$('costsOk').checked=COSTS_OK;$('costMsg').hidden=COSTS_OK}
+  delete kept.settings;Object.assign(HELD,kept);await keepStatus();
+  if(kept.sales){$('emptyNote').textContent='Loading your saved files…';await useSales(kept.sales,true);$('emptyNote').textContent='The calculator is ready.'}
+  else if(kept.supply)renderSupply(await replaySupply())}
+/* Read the sales files, then the other files that are already loaded, and make the plan once. */
+async function loadSales(files){if(!files.length||!LIVE)return;
+  let data;try{data=await bytes(files)}catch(e){fault(e);return}
+  await useSales(data)}
+async function useSales(files,again){
+  const data=copyOf(files);
   busy(true,'Reading files…');let r=null;
   try{r=await ask('load_upload',[data],data.map(d=>d.data))}catch(e){console.error(e);fault(e)}finally{busy(false)}
-  if(!r)return;
-  if(r.error){loadMsg(esc(r.error));return}
-  if(r.source==='supply'){await supplyDone(r);return}
-  renderSupply(r.supply);
+  if(!r)return false;
+  if(r.error){loadMsg(esc(r.error));return false}
+  if(r.source==='supply'){await holdSupply(files);await supplyDone(r);return false}
+  /* Orders, receipts and stock that came with the sales files are remembered on their own, so "Remove these files" can forget them. */
+  if(!again){const names=new Set((r.supply?.files||[]).flatMap(f=>f.files)),extra=files.filter(f=>names.has(f.name));
+    if(extra.length)await holdSupply(extra);await hold('sales',files.filter(f=>!extra.includes(f)))}
+  let sup=r.supply;
+  if(HELD.supply&&(again||SOURCE==='demo'||(RUN?.has_stock&&!r.stock)))sup=await replaySupply()||sup;
+  if(HELD.vehicles&&(again||SOURCE==='demo')){const v=copyOf(HELD.vehicles);try{await ask('load_vehicles',[v],v.map(d=>d.data))}catch(e){fault(e)}}
+  renderSupply(sup);
   SOURCE='upload';DATA_END=r.audit.months.at(-1);FCLAST=null;FCC=null;$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent=`Data: ${files.length} file(s), ${r.audit.months[0]} to ${r.audit.months.at(-1)}`;
   $('audit').innerHTML=auditHtml(r.audit);
   loadMsg(`Loaded ${int(r.audit.clean_lines)} sales lines for ${int(r.audit.parts)} parts, ${r.caps.months} months. The decisions are updated.`,true);
-  await runAll();renderReady(r.caps);
+  await runAll();renderReady(r.caps);return true;
 }
 /* Clear the field after reading, so the same file can be loaded again. */
 const take=e=>{const f=[...e.target.files];e.target.value='';return f};
 $('fileSales').onchange=e=>loadSales(take(e));
 $('fileStock').onchange=e=>loadSupply(take(e));
-$('supClear').onclick=async()=>{const had=!!RUN?.has_stock;if(!(await call('clear_supply')))return;renderSupply(null);
+$('supClear').onclick=async()=>{const had=!!RUN?.has_stock;if(!(await call('clear_supply')))return;await dropSupply();renderSupply(null);
   if(had&&window.CAPS){await runAll();renderReady(window.CAPS)}loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('fileStock').focus()};
 for(const [z,inp] of [['dropSales','fileSales'],['dropStock','fileStock'],['dropVeh','fileVeh']]){const d=$(z);
   d.ondragover=e=>{e.preventDefault();d.classList.add('hot')};d.ondragleave=()=>d.classList.remove('hot');

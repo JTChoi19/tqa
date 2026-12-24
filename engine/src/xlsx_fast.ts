@@ -1,6 +1,6 @@
 // Fast .xlsx reader for large sales exports. It reads only what the planner needs: cell text per sheet,
 // in the same form SheetJS sheet_to_csv gives (numbers with their decimal places, dates as text).
-// It uses the browser's own unzip (DecompressionStream). Other formats (.xls, .xlsb, .ods) go to SheetJS.
+// It uses the browser's own unzip (DecompressionStream). It does not read other formats (.xls, .xlsb, .ods).
 import type { RawTable } from './pipeline';
 
 type Entry = { name: string; method: number; csize: number; offset: number };
@@ -204,7 +204,8 @@ function parseSheet(x: string, sst: string[], fmts: Fmt[], date1904: boolean): (
   return rows;
 }
 
-export async function readXlsx(file: string, data: ArrayBuffer, progress?: (t: string) => void): Promise<RawTable[]> {
+/** With `part`, read only the sheets k, k + n, k + 2n, ... (see readers.ts). `order` is the place of the sheet in the file. */
+export async function readXlsx(file: string, data: ArrayBuffer, progress?: (t: string) => void, part?: { k: number; n: number }): Promise<(RawTable & { order?: number })[]> {
   const b = new Uint8Array(data);
   const z = zipEntries(b);
   const get = async (n: string) => { const e = z.get(n); return e ? unzip(b, e) : null; };
@@ -223,6 +224,8 @@ export async function readXlsx(file: string, data: ArrayBuffer, progress?: (t: s
     const path = rid ? relMap.get(rid) : undefined;
     if (path) sheets.push({ name, path });
   }
+  if (!sheets.length) throw new Error('no sheets found');
+  if (part && part.k >= sheets.length) return [];
   const sstx = (await get('xl/sharedStrings.xml')) || '';
   const sst: string[] = [];
   let i = 0;
@@ -247,12 +250,14 @@ export async function readXlsx(file: string, data: ArrayBuffer, progress?: (t: s
     fmts.push(compile(codes.get(id) ?? BUILTIN[id] ?? 'General'));
   }
   if (!fmts.length) fmts.push(compile('General'));
-  const out: RawTable[] = [];
-  for (const s of sheets) {
+  const out: (RawTable & { order?: number })[] = [];
+  for (let q = part ? part.k : 0; q < sheets.length; q += part ? part.n : 1) {
+    const s = sheets[q];
     progress?.(`Reading ${file}, sheet ${s.name}…`);
     const x = await get(s.path);
     if (x == null) continue;
-    out.push({ file, sheet: s.name, rows: parseSheet(x, sst, fmts, date1904) });
+    const rows = parseSheet(x, sst, fmts, date1904);
+    out.push(part ? { file, sheet: s.name, rows, order: q } : { file, sheet: s.name, rows });
   }
   return out;
 }

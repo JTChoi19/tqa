@@ -12,5 +12,4 @@ if (!process.env.TEST_ONLY) {
     minify: true, external: ['node:*'], logLevel: 'warning', target: 'es2020' });
   mkdirSync(`${out}/vendor`, { recursive: true });
   copyFileSync('node_modules/highs/build/highs.wasm', `${out}/vendor/highs.wasm`);
-  copyFileSync('node_modules/xlsx/dist/xlsx.full.min.js', `${out}/vendor/xlsx.full.min.js`);
 }
