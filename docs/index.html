@@ -55,7 +55,7 @@ h2.sec{font-size:clamp(22px,2.2vw,28px);margin:44px 0 8px}h3.sec{font-size:18px;
 .note{font-size:14px;color:var(--mut)}
 .band{background:var(--band);padding:20px;margin:20px 0}
 /* 12-column grid: 4, 3 or 2 blocks in a row, then 2, then 1 */
-.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.grid>*{grid-column:span 3}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.grid>*{grid-column:span 3}.grid.three>*{grid-column:span 4}
 @media(max-width:1000px){.grid>*{grid-column:span 6!important}}
 @media(max-width:600px){.grid>*{grid-column:1/-1!important}}
 .split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:start}
@@ -135,7 +135,7 @@ html:has(#clear:not([hidden])){scroll-padding-bottom:110px}
 .sheet-mode main>section{display:none!important}.sheet-mode #sheet{display:block!important}
 #sheet h1{font-size:22px}#sheet h2{font-size:15px;margin:14px 0 6px}#sheet p{margin:6px 0}#sheet table{font-size:11px}#sheet th,#sheet td{padding:4px 6px}#sheet tr{break-inside:avoid}#sheet thead{display:table-header-group}#sheet th{position:static}
 .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:40px;break-inside:avoid}.sign div{border-top:1px solid #000;padding-top:4px;font-size:12px}
-@media print{.chips,.find,.bar,.btn,.busy,.row,.data,.skip,#alert{display:none!important}.top{padding:0 0 8px;border-bottom:2px solid #000}
+@media print{.chips,.find,.bar,.btn,.busy,.row,.data,.skip,#doneMsg,#alert{display:none!important}.top{padding:0 0 8px;border-bottom:2px solid #000}
   main{padding:6px 0;max-width:none}.hero h1{font-size:22px;max-width:none}.hero p{font-size:13px;margin-top:4px}.kpis{margin:8px 0;gap:8px}.kpis>*{grid-column:span 3!important}.kpi{padding:6px 2px 2px}.kpi b{font-size:20px}.kpi span,.kpi i{font-size:11px}.fig{min-height:150px!important;break-inside:avoid}h2.sec{margin:10px 0 4px;font-size:15px}.sub{font-size:11px;margin-bottom:4px}.cards{gap:8px}.cards>*{grid-column:span 4!important}.cards>:first-child:nth-last-child(4),.cards>:first-child:nth-last-child(4)~*{grid-column:span 3!important}.card{break-inside:avoid;padding:8px}.card .n{font-size:20px}.card h3{font-size:14px}.card p{font-size:11px}.msg{padding:4px 8px;margin:4px 0;font-size:11px}body{font-size:11px}#ovList li{margin:2px 0}}
 @page{size:A4;margin:12mm}
 /* A list becomes cards when its table does not fit the box (tidy() sets .cards-view). Phones have one column of facts, tablets have more. */
@@ -172,6 +172,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <div id="alert" role="alert"></div>
 <p class="vh" id="status" role="status"></p>
 <div class="msg info" id="demoMsg" hidden><b>This is fake demo data.</b> The parts, sales and costs are invented. <a href="#load">Load your own files</a>.</div>
+<div class="msg info" id="doneMsg" hidden></div>
 <!-- ============ START (shown in place of a page that has no data yet) ============ -->
 <section id="start">
   <div class="hero"><h1>Load your files to see what to clear, order and count.</h1><p>The planner reads your sales and stock files from SAP. The files stay on this computer. You can also try it with fake demo data.</p></div>
@@ -248,52 +249,26 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 </section>
 <!-- ============ FILES ============ -->
 <section id="load" hidden>
-  <h1 class="pg">Load your data</h1>
-  <p class="sub">The files stay on this computer. The planner reads them in this browser and does not send them to a server.</p>
-  <div class="split">
-    <div>
-      <h2 class="sec" id="hSales" style="margin-top:8px">1. Sales files (necessary)</h2>
-      <ol class="steps">
-        <li>Export the Parts Retail Sales (PRS) report from SAP. Use one sheet for each month, or one file with a date column.</li>
-        <li>Use Excel (.xlsx) or CSV files. You can load many files at the same time.</li>
-        <li>Make sure that each file has the columns in the table below. The names can be different. The planner finds most names.</li>
-      </ol>
-      <div class="drop" id="dropSales"><p style="margin:0 0 10px">Drop sales files here, or</p><input type="file" id="fileSales" aria-labelledby="hSales" multiple accept=".xlsx,.xlsm,.csv"></div>
-      <h2 class="sec" id="hStock">2. Stock, orders and receipts (optional)</h2>
-      <p class="sub">Load these files as SAP exports them. The planner finds the type of each file from its column names. You can load all of them at the same time.</p>
-      <ul class="steps">
-        <li><b>Stock month:</b> gives the order list for this month, the parts to clear out, and the pesos in dead stock.</li>
-        <li><b>Purchase orders:</b> shows the units that are on order. Order lines that are open for more than 90 days are not counted.</li>
-        <li><b>Goods receipts:</b> the planner compares them with the orders and shows the months that are missing.</li>
-      </ul>
-      <div class="drop" id="dropStock"><p style="margin:0 0 10px">Drop stock, order and receipt files here, or</p><input type="file" id="fileStock" aria-labelledby="hStock" multiple accept=".xlsx,.xlsm,.csv"></div>
-      <p class="note">If you do not have the SAP stock file, use the stock file template.</p>
-      <div class="row"><button type="button" class="btn sec" id="dlTpl" hidden>Download stock file template</button><button type="button" class="btn sec" id="copyTpl">Copy stock file template</button><span class="note" id="tplNote" role="status"></span></div>
-      <h2 class="sec">3. Remember the data (optional)</h2>
-      <p class="sub">The planner can keep your files and settings in this browser, so you do not load them at each visit. They are not sent to a server. Do not use this on a computer that other people share.</p>
-      <label class="chk"><input type="checkbox" id="keep"> Remember my files and settings on this computer</label>
-      <div class="row"><button type="button" class="btn sec" id="keepClear" hidden>Delete the saved files and settings</button><span class="note" id="keepNote" role="status"></span></div>
-      <h2 class="sec">4. Or try the demo data</h2>
-      <p class="sub">The demo data is fake. It has 190 invented parts (DEMO-0001 to DEMO-0190) and 18 months of invented sales. Some parts stopped selling, so the Clear page has examples. Use it to see how the planner works.</p>
-      <div class="row"><button type="button" class="btn sec" id="useDemo">Try the demo sales data</button><button type="button" class="btn sec" id="useDemoStock">Add the demo stock file</button><button type="button" class="btn sec" id="useDemoSupply">Add the demo orders, receipts and stock</button></div>
-      <div id="loadMsg"></div>
-      <div id="supBox" hidden>
-        <h2 class="sec">Stock, orders and receipts: what the planner found</h2>
-        <div class="scroll"><table class="stack" id="supTab"></table></div>
-        <div id="supNotes"></div>
-        <div class="row"><button type="button" class="btn sec" id="supClear">Remove these files</button></div>
-      </div>
-      <div id="flagBox" hidden>
-        <h2 class="sec">Data check</h2>
-        <p class="sub">Things in the sales data to look at. "Check" items can change the results. Fix them in the export if you can, then load the files again.</p>
-        <div id="flagList"></div>
-        <details id="spikeBox" hidden><summary>Largest sudden spikes</summary><div class="scroll tall"><table class="stack" id="spikeTab"></table></div></details>
-      </div>
-    </div>
-    <div>
-      <div class="band" style="margin-top:8px"><h3>What the data can do</h3><ul class="ready" id="readyList"></ul></div>
-      <h3 style="margin-top:18px">Columns</h3>
-      <div class="scroll"><table class="stack"><thead><tr><th scope="col">Information</th><th scope="col">Necessary?</th><th scope="col">Names the planner finds</th></tr></thead><tbody>
+  <h1 class="pg">Files</h1>
+  <p class="sub">Load the four SAP exports together, or only the new ones. The planner finds the type of each file. The files stay on this computer.</p>
+  <div class="drop" id="drop"><p id="dropLab" style="margin:0 0 10px">Drop all files here, or choose them (Excel .xlsx or CSV)</p><input type="file" id="files" aria-labelledby="dropLab" multiple accept=".xlsx,.xlsm,.csv"></div>
+  <div id="loadMsg"></div>
+  <div class="scroll" style="margin-top:20px"><table class="stack" id="filesTab"></table></div>
+  <p class="note">New sales files replace the old sales files, so load all sales files together. The other files add to the files that are loaded.</p>
+  <label class="chk"><input type="checkbox" id="keep"> Remember my files and settings on this computer</label>
+  <p class="note">Do not select this on a computer that other people share. The files are not sent to a server.</p>
+  <div class="row"><button type="button" class="btn sec" id="useDemo">Try the demo data</button><button type="button" class="btn sec" id="supClear" hidden>Remove the stock, order and receipt files</button><button type="button" class="btn sec" id="keepClear" hidden>Delete the saved files and settings</button><span class="note" id="keepNote" role="status"></span></div>
+  <div id="checkBox" hidden>
+    <h2 class="sec" id="checkHead" tabindex="-1">Data check</h2>
+    <p class="sub">These points can change the results. Correct them in the export if you can, then load the files again.</p>
+    <div id="checkList"></div>
+    <details id="infoBox"><summary>Other notes about the files</summary><div id="infoList"></div></details>
+    <details id="spikeBox" hidden><summary>Largest sudden spikes</summary><div class="scroll tall"><table class="stack" id="spikeTab"></table></div></details>
+  </div>
+  <details style="margin-top:20px"><summary>Columns that the files need</summary>
+    <h3 class="sec">Sales files (Parts Retail Sales)</h3>
+    <p class="sub">Use one sheet for each month, or one file with a date column.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th scope="col">Information</th><th scope="col">Necessary?</th><th scope="col">Names the planner finds</th></tr></thead><tbody>
         <tr><td>Part number</td><td>Yes</td><td>Material, Part Number, Part No, SKU</td></tr>
         <tr><td>Quantity sold</td><td>Yes</td><td>Order Quantity, Qty, Quantity, Units</td></tr>
         <tr><td>Date or month</td><td>Yes</td><td>Invoice Creation Date, Date, Month. A sheet name such as JAN also works.</td></tr>
@@ -305,21 +280,21 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
         <tr><td>Customer</td><td>No</td><td>Customer Name</td></tr>
         <tr><td>Material group</td><td>No</td><td>Material Group Desc.</td></tr>
         <tr><td>Vehicle model</td><td>No</td><td>Model Text 1, Vehicle Model</td></tr>
-      </tbody></table></div>
-      <h3 style="margin-top:18px">Stock, order and receipt files</h3>
-      <div class="scroll"><table class="stack"><thead><tr><th scope="col">File</th><th scope="col">Necessary columns</th><th scope="col">Also used</th></tr></thead><tbody>
+    </tbody></table></div>
+    <h3 class="sec">Stock, order and receipt files</h3>
+    <div class="scroll"><table class="stack"><thead><tr><th scope="col">File</th><th scope="col">Necessary columns</th><th scope="col">Also used</th></tr></thead><tbody>
         <tr><td>Stock month</td><td>Material, Available Quantity, MAP</td><td>Description, Matl Group, Movement Code, Period 1 to Period 6</td></tr>
         <tr><td>Purchase orders</td><td>Purchasing Document, Document Date, Material, Order Quantity, Still to be delivered (qty)</td><td>Net price, Deletion Indicator, Purchasing Doc. Type, Vendor</td></tr>
         <tr><td>Goods receipts</td><td>Material Document, Posting Date, Material, Qty in Un. of Entry, Purchase Order</td><td>Movement Type, Amount in LC, Supplier</td></tr>
-      </tbody></table></div>
-      <h3 style="margin-top:18px">Stock file template columns</h3>
-      <p class="note"><code>material</code> (necessary), <code>on_hand</code>, <code>on_order</code>, <code>lead_time</code> (months), <code>critical</code> (TRUE/FALSE), <code>pack_size</code>, <code>salvage_value</code>, <code>unit_cost</code>.</p>
-    </div>
-  </div>
+    </tbody></table></div>
+  </details>
+  <details><summary>No SAP stock file? Use the template</summary>
+    <p class="note"><code>material</code> (necessary), <code>on_hand</code>, <code>on_order</code>, <code>lead_time</code> (months), <code>critical</code> (TRUE/FALSE), <code>pack_size</code>, <code>salvage_value</code>, <code>unit_cost</code>.</p>
+    <div class="row"><button type="button" class="btn sec" id="dlTpl" hidden>Download stock file template</button><button type="button" class="btn sec" id="copyTpl">Copy stock file template</button><span class="note" id="tplNote" role="status"></span></div>
+  </details>
 </section>
 
-
-<!-- ============ HOW ============ -->
+<!-- ============ METHOD ============ -->
 <section id="method" hidden>
   <h1 class="pg">Method</h1>
   <p class="sub">How the planner makes its numbers, the evidence behind them, the full files, and the settings. You do not need this page for daily work.</p>
@@ -328,7 +303,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <li><b>Clean the data.</b> The planner removes cancelled lines, nets returns, and finds repeated or empty months.</li>
     <li><b>Put parts into groups.</b> The groups use how often a part sells (ADI) and how much the amount changes (CV²). The cut-offs are 1.32 and 0.49 (Syntetos and Boylan).</li>
     <li><b>Forecast.</b> For each group, the planner tests four methods (SES, Croston, SBA, TSB) on past months. It uses the method with the smallest error.</li>
-    <li><b>Optimise.</b> For each part, a mixed-integer program (MILP) selects the maximum stock level with the lowest yearly cost. It must meet the service target and the limits in Settings. The HiGHS solver finds the plan.</li>
+    <li><b>Optimise.</b> For each part, a mixed-integer program (MILP) selects the maximum stock level with the lowest yearly cost. It must meet the service target in Settings. The HiGHS solver finds the plan.</li>
     <li><b>Compare.</b> The planner compares the plan with the current rule: 12-month average sales × (months between orders + months to delivery). If you load a stock file, the planner compares with the stock on hand and on order. "Ready now" is then the share of one day of sales that the shelf stock can supply on the day of the file.</li>
     <li><b>Delivery time.</b> When orders and receipts are loaded, the planner uses the days in which 9 of 10 order lines arrive. A part with 10 or more order lines in the last 12 months has its own time. The other parts use the time for all parts. A part with 3 to 9 lines uses its own usual time if that is longer.</li>
     <li><b>Summary page.</b> With the stock month file, stock that does not move is stock with no net use in the last 6 full months. A sale is from old stock when the part last came in more than 6 months before the month of the sale, or when the receipts do not show the part.</li>
@@ -373,53 +348,17 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <p>The MILP selects one level per part. It minimises total cost subject to the service target, the critical-part targets, the budget, the line limit and the TMP limit. With stock on hand, it can also clear out extra units: S + kept + cleared ≥ on hand.</p></div></details>
 <div id="settings">
   <h2 class="sec" id="setHead" tabindex="-1">Settings</h2>
-  <p class="sub">The planner uses these values to calculate the decisions. Select "Apply settings" after a change.</p>
-  <div class="msg"><b>The cost values are assumed.</b> TQA has not confirmed them. When TQA gives the correct values, enter them here.</div>
-  <h3 class="sec">Ordering</h3>
-  <div class="grid">
-    <label>Months between orders (0.25 = one week)<input type="number" id="m_review_period" value="0.25" step="0.25" min="0.25" max="12"></label>
-    <label>Months from order to delivery (used only when no orders and receipts are loaded)<input type="number" id="m_lead_time" value="1" step="0.25" min="0" max="24"></label>
-    <label>Plan parts sold in the last … months<input type="number" id="m_scope" value="12" min="1" max="120"></label>
-    <label>Limit per order, × normal monthly sales (TMP limit, 0 = none)<input type="number" id="m_tmp_kappa" value="0" step="0.5" min="0" max="100"></label>
-  </div>
-  <h3 class="sec">Service</h3>
-  <div class="grid">
+  <p class="sub">Select "Apply settings" after a change. TQA has not confirmed the two values that are marked.</p>
+  <div class="grid three">
     <label>Target: parts ready when a customer asks (%)<input type="number" id="pct_service_target" value="95" step="1" min="0" max="99.9"></label>
-    <label>Target for critical parts (%)<input type="number" id="pct_critical_floor" value="98" step="1" min="0" max="99.9"></label>
-    <label>Maximum number of part lines on the shelf (0 = no limit)<input type="number" id="m_max_lines" value="0" min="0" step="1"></label>
-  </div>
-  <h3 class="sec">Costs (assumed)</h3>
-  <div class="grid">
-    <label>Cost of money, % per year<input type="number" id="pct_capital_rate" value="12" step="1" min="0" max="100"></label>
-    <label>Storage cost, % of part cost per year<input type="number" id="pct_storage_rate" value="5" step="1" min="0" max="100"></label>
-    <label>Loss of value, % per year<input type="number" id="pct_omega0" value="2" step="1" min="0" max="100"></label>
-    <label>Extra loss of value per month without sales, %<input type="number" id="pct_omega1" value="1" step="0.5" min="0" max="100"></label>
-    <label>Months without sales before extra loss<input type="number" id="m_tau" value="6" min="0" max="120"></label>
-    <label>Not confirmed: sales lost when a part is not in stock, %<input type="number" id="pct_lost" value="50" step="5" min="0" max="100"></label>
-    <label>Not confirmed: extra cost when the customer waits, % of part cost<input type="number" id="pct_emergency_premium" value="2" step="0.5" min="0" max="1000"></label>
-    <label>Order cost per part line (₱)<input type="number" id="m_order_cost" value="50" min="0"></label>
-    <label>Chance that a lost sale also loses the next visit, %<input type="number" id="pct_rho" value="0" step="5" min="0" max="100"></label>
-    <label>Service value of one visit (₱)<input type="number" id="m_clv" value="3000" step="500" min="0"></label>
-    <label>Stock budget, average value on hand (₱, 0 = none)<input type="number" id="m_budget" value="0" step="1000000" min="0"></label>
-    <label>Scrap value, % of part cost<input type="number" id="pct_salvage_rate" value="5" step="1" min="0" max="100"></label>
-    <label>Years extra stock stays on the shelf<input type="number" id="m_excess_horizon_years" value="3" step="0.5" min="0" max="20"></label>
-  </div>
-  <h3 class="sec">Dead stock</h3>
-  <div class="grid"><label>Limit: share of the stock value that does not move, % (TMP: 20)<input type="number" id="n_limit" value="20" step="1" min="1" max="100"></label></div>
-  <p class="sub">Age is the number of months since the last sale. When goods receipts are loaded, the suggested action also uses the months since the last receipt.</p>
-  <div class="grid">
-    <label>Slow: no sale for … months or more<input type="number" id="d_slow_months" value="6" min="1" max="120"></label>
-    <label>Dead: no sale for … months or more<input type="number" id="d_dead_months" value="12" min="2" max="120"></label>
-    <label>At risk: no sale for … months or more<input type="number" id="d_warn_months" value="3" min="1" max="120"></label>
-    <label>Suggest scrap or write-off after … months<input type="number" id="d_scrap_months" value="24" min="2" max="120"></label>
+    <label>Limit: stock value that does not move (%, TMP: 20)<input type="number" id="n_limit" value="20" step="1" min="1" max="100"></label>
+    <label>Months between orders (0.25 = one week)<input type="number" id="m_review_period" value="0.25" step="0.25" min="0.25" max="12"></label>
+    <label>Not confirmed: sales lost when a part is not in stock (%)<input type="number" id="pct_lost" value="50" step="5" min="0" max="100"></label>
+    <label>Not confirmed: extra cost when the customer waits (% of part cost)<input type="number" id="pct_emergency_premium" value="2" step="0.5" min="0" max="1000"></label>
     <label>Parts on the count sheet<input type="number" id="d_count_parts" value="300" min="10" max="5000" step="1"></label>
   </div>
-  <h3 class="sec">Part classes (ABC)</h3>
-  <div class="grid">
-    <label>Class A: parts that make the first … % of sales<input type="number" id="x_a_share" value="80" min="10" max="99"></label>
-    <label>Class B: up to … % of sales<input type="number" id="x_b_share" value="95" min="20" max="100"></label>
-  </div>
   <div class="row" style="margin-top:20px"><button type="button" class="btn" id="apply">Apply settings</button><button type="button" class="btn sec" id="reset">Use default values</button><span class="note" id="setNote" role="status"></span></div>
+  <details><summary>Fixed values</summary><p class="note">The planner also uses these values. They are the same for each plan. The cost values are assumed.</p><div class="scroll"><table class="stack" id="fixedTab"></table></div></details>
 </div>
 </section>
 <div class="busy" id="busy">Working…</div>
@@ -517,7 +456,7 @@ function renderRun(r){
   RUN=r;
   for(const [id,v] of [['howEmpty',1],['howView',0]])$(id).hidden=!!v;
   $('demoMsg').hidden=SOURCE!=='demo';
-  $('basis').textContent=`${plural(r.headline.lines_rec,'part line')} on the shelf in the plan, now ${int(r.headline.lines_now)}. The comparison is with: ${r.basis}. Data: ${r.months} months. ${r.lead?`Delivery time from your orders and receipts: 9 of 10 order lines arrive in ${plural(r.lead.usual,'day')} or less.`:`Delivery time from Settings: ${plural(+applied('m_lead_time'),'month')}.`} The plan uses assumed cost values to rank the choices.`;
+  $('basis').textContent=`${plural(r.headline.lines_rec,'part line')} on the shelf in the plan, now ${int(r.headline.lines_now)}. The comparison is with: ${r.basis}. Data: ${r.months} months. ${r.lead?`Delivery time from your orders and receipts: 9 of 10 order lines arrive in ${plural(r.lead.usual,'day')} or less.`:`Delivery time: ${plural(+applied('m_lead_time'),'month')}, because no orders and receipts are loaded.`} The plan uses assumed cost values to rank the choices.`;
   const order=['Smooth','Erratic','Intermittent','Lumpy','Sparse'];const rules=[...r.rules].sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group));
   $('rules').innerHTML=`<thead><tr><th scope="col">Part group</th><th scope="col">Parts</th><th scope="col">Keep on shelf</th><th scope="col">Rule</th></tr></thead><tbody>${rules.map(g=>`<tr><td><b>${esc(g.name)}</b><br><span class="note">${esc(g.help)}</span></td><td class="n">${int(g.parts)}</td><td class="n">${int(g.stocked)}</td><td>${esc(g.rule)}</td></tr>`).join('')}</tbody>`;
   if(r.methods)table('methTab',nice(r.methods),(c,v)=>c==='Smoothing'?v.toFixed(2):int(v));
@@ -537,7 +476,7 @@ function renderOverview(){const d=DEAD;if(!RUN)return;
     $('ovHead').textContent=`${p1(now)} of the stock value does not move. ${limit()===20?'TMP\u2019s limit':'The limit'} is ${limit()}%.`;
     $('ovSub').textContent=`That is ${peso(nm.value)} of ${peso(nm.total)}. ${over?'Three decisions change it.':'The stock is inside the limit. Three decisions keep it there.'}`;
     renderBars(nm)}
-  else{$('ovHead').textContent=`${pct(RUN.headline.ready_now)} of parts are ready when a customer asks.`;
+  else{$('ovHead').textContent=`${pct(RUN.headline.ready_now)} of parts are ready when a customer asks (model estimate).`;
     $('ovSub').innerHTML='To see how much stock does not move, <a href="#load">load the stock month file</a>.'}
   const o=SP?.has_stock?SP.order:null;$('ovOrder').hidden=!o?.parts;
   if(o)$('ovOrder').innerHTML=`The parts team has ${plural(o.parts,'part')} to order now, for ${peso(o.cost)}. <a href="#order">Show the order list</a>`;
@@ -555,7 +494,7 @@ async function renderMoney(){if(!RUN)return;const own=+applied('pct_lost'),targe
   if(MONEY.run!==RUN){MONEY={run:RUN};PICK={level:target,lost:own}}
   const run=RUN,levels=[...new Set([target,...LEVELS])].sort((a,b)=>b-a),cases=[...new Set([0,50,own])].sort((a,b)=>a-b),k=PICK.lost,h=RUN.headline;
   const btn=(v,t,on)=>`<button type="button" data-v="${v}" aria-pressed="${on}">${t}</button>`;
-  $('lvLab').textContent=`Parts ready when a customer asks. Now: ${pct(h.ready_now)}.`;
+  $('lvLab').textContent=`Parts ready when a customer asks: model estimate. Now: ${pct(h.ready_now)}.`;
   $('lvPick').innerHTML=levels.map(v=>btn(v,v+'%',v===PICK.level)).join('');$('csPick').innerHTML=cases.map(v=>btn(v,caseName(v),v===k)).join('');
   if(!MONEY[k]){$('mnValue').textContent='…';$('mnLines').textContent='The planner compares the levels.';$('mnNow').textContent='';$('mnNote').textContent='';$('mnUse').hidden=true;$('mnUsed').textContent='';
     MONEY[k]=ask('what_if',[settings(),levels.map(v=>({eta:1-k/100,service_target:v/100}))])}
@@ -565,7 +504,7 @@ async function renderMoney(){if(!RUN)return;const own=+applied('pct_lost'),targe
   if(!x||x.error){$('mnValue').textContent='—';$('mnLines').textContent='There is no plan for this choice.';return}
   $('mnValue').textContent=peso(x.headline.value_rec);$('mnLines').textContent=`${plural(x.headline.lines_rec,'part line')} on the shelf.`;$('mnNow').textContent=`Now: ${peso(h.value_now)} in ${plural(h.lines_now,'part line')}.`;
   const next=r[levels.indexOf(PICK.level)-1];
-  $('mnNote').textContent=(k?'A lost sale costs its profit, so the plan can keep more stock than the level asks for. ':'')+(next&&!next.error&&Math.abs(next.headline.value_rec-x.headline.value_rec)<1?'The next higher level gives the same plan. ':'')+`Each wait costs ${+applied('pct_emergency_premium')}% of the part cost. TQA has not confirmed this value.`;
+  $('mnNote').textContent='The levels are model estimates. In tests on past months, fewer parts were ready, so do not use them as a promise. '+(k?'A lost sale costs its profit, so the plan can keep more stock than the level asks for. ':'')+(next&&!next.error&&Math.abs(next.headline.value_rec-x.headline.value_rec)<1?'The next higher level gives the same plan. ':'')+`Each wait costs ${+applied('pct_emergency_premium')}% of the part cost. TQA has not confirmed this value.`;
   $('mnUse').hidden=used;$('mnUsed').textContent=used?'The plan and the order list use this choice.':'This changes the plan and the order list.'}
 const pick=(id,key)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;PICK[key]=+b.dataset.v;renderMoney();$(id).querySelector('[aria-pressed=true]')?.focus()};
 function renderOld(){const o=OLD;$('olText').hidden=$('olNote').hidden=!o;
@@ -656,38 +595,25 @@ async function refreshMix(){if(!LIVE||!RUN)return;const m=await call('mix',group
 
 /* ----------- data check ----------- */
 let FLAGS=null;
-async function refreshFlags(){if(!LIVE||!RUN)return;const f=await call('flags',{});if(!f)return;FLAGS=f;renderFlags()}
-function renderFlags(){const f=FLAGS;if(!f)return;$('flagBox').hidden=false;
-  const l=[...f.flags].sort((a,b)=>(a.level==='check'?0:1)-(b.level==='check'?0:1));
-  $('flagList').innerHTML=l.length?l.map(x=>`<div class="flag ${x.level}"><b>${x.level==='check'?'Check: ':''}${esc(x.title)} (${int(x.count)})</b>${esc(mon(x.detail))}</div>`).join(''):'<p class="note">The check found nothing to look at.</p>';
-  $('spikeBox').hidden=!f.spikes.length;
-  $('spikeTab').innerHTML=`<thead><tr><th scope="col">Part number</th><th scope="col">Name</th><th scope="col">Month</th><th scope="col">Units</th><th scope="col">Normal month</th><th scope="col">Times normal</th><th scope="col">Who bought</th></tr></thead><tbody>${f.spikes.slice(0,100).map(x=>`<tr><td style="white-space:nowrap">${esc(x.material)}</td><td>${esc(x.description)}</td><td>${esc(mon(x.month))}</td><td class="n"><b>${int(x.units)}</b></td><td class="n">${int(x.normal)}</td><td class="n">${(x.times).toFixed(1)}</td><td>${esc(x.customer)}</td></tr>`).join('')}</tbody>`}
+async function refreshFlags(){if(!LIVE||!RUN)return;const f=await call('flags',{});if(!f)return;FLAGS=f;renderChecks()}
 
 /* ----------- stock, orders and receipts ----------- */
 let SUPPLY=null;
-function renderSupply(s){SUPPLY=s||null;$('supBox').hidden=!s;if(!s)return;
-  $('supTab').innerHTML=`<thead><tr><th scope="col">Data</th><th scope="col">Files</th><th scope="col">Lines</th><th scope="col">Parts</th><th scope="col">Dates</th></tr></thead><tbody>${s.files.map(f=>`<tr><td>${esc(f.label)}</td><td>${esc(f.files.join(', '))}</td><td class="n">${int(f.lines)}</td><td class="n">${int(f.parts)}</td><td>${f.from?`${mon(f.from)} to ${mon(f.to)}`:'One day'}</td></tr>`).join('')}</tbody>`;
-  const facts=[];
-  if(s.stock)facts.push(`<b>${peso(s.stock.value)} of stock</b>${int(s.stock.with_stock)} parts are on the shelf. ${int(s.stock.not_moving)} of them (${peso(s.stock.not_moving_value)}) had no use in the last 6 months.`);
-  if(s.open)facts.push(`<b>${plural(s.open.recent_lines,'order line')} on the way</b>The value is ${peso(s.open.recent_value)}. ${s.stock?'The order list counts these units.':'Load a stock month file to use these units in the order list.'}`);
-  if(s.lead)facts.push(`<b>Usual delivery time: ${plural(s.lead.median,'day')}</b>9 of 10 order lines arrive in ${plural(s.lead.usual,'day')} or less. The plan uses this time. ${plural(s.lead.own,'part')} with many orders ${s.lead.own===1?'has its':'have their'} own delivery time.`);
-  if(s.match&&s.match.in_receipts)facts.push(`<b>Orders and receipts agree for ${pct(s.match.qty_agrees/s.match.in_receipts)}</b>The planner compared the units on ${int(s.match.in_receipts)} order lines that have a receipt.`);
-  $('supNotes').innerHTML=s.notes.filter(n=>n.level==='warn').map(n=>`<div class="flag check"><b>Check</b>${esc(mon(n.text))}</div>`).join('')+facts.map(t=>`<div class="flag">${t}</div>`).join('')+
-    (s.notes.some(n=>n.level!=='warn')?`<details><summary>What the planner did not use, and other notes</summary><ul>${s.notes.filter(n=>n.level!=='warn').map(n=>`<li>${esc(mon(n.text))}</li>`).join('')}</ul></details>`:'')}
-/* The message after stock, order or receipt files are read. */
-function supplyMsg(r,demo){const ig=(r.ignored||[]).length?` These files were not read, because their columns do not fit: ${esc(r.ignored.join(', '))}.`:'';
-  const st=r.stock?` Stock: ${int(r.stock.rows)} parts. ${int(r.stock.matched)} match the sales data. ${int(r.stock.unmatched)} have no sales in the data.`:'';
-  const what=r.source==='template'?'The stock file is loaded.':demo?'The demo orders, receipts and stock are loaded. They are fake data.':'The files are loaded.';
-  loadMsg(what+st+ig+(window.CAPS?'':' Load the sales files to make the plan.'),true)}
-async function supplyDone(r,demo){if(!r)return;if(r.error){loadMsg(esc(r.error));return}
-  renderSupply(r.supply);if(window.CAPS){if(!(await runAll()))return;renderReady(window.CAPS)}else{await refreshSupplyPage();go(PAGE)}supplyMsg(r,demo)}
-async function loadSupply(files){if(!files.length||!LIVE)return;
-  let held;try{held=await bytes(files)}catch(e){fault(e);return}
-  const data=copyOf(held);
-  busy(true,'Reading files…');let r=null;
-  try{r=await ask('load_supply',[data],data.map(d=>d.data))}catch(e){console.error(e);fault(e)}finally{busy(false)}
-  if(r&&!r.error){const ig=new Set(r.ignored||[]);await holdSupply(held.filter(f=>!ig.has(f.name)))}
-  await supplyDone(r)}
+const FILE_KINDS=[['sales','Sales','Forecasts, and what sells'],['stock','Stock month','What to clear, order and count'],['orders','Purchase orders','Units on order, and late orders'],['receipts','Goods receipts','Real delivery times, and the age of old stock']];
+let AUDIT=null,SALES_FILES=[];
+function renderFiles(){const by=Object.fromEntries((SUPPLY?.files||[]).map(f=>[f.kind,f]));
+  if(AUDIT)by.sales={files:SALES_FILES,lines:AUDIT.clean_lines,from:AUDIT.months[0],to:AUDIT.months.at(-1)};
+  $('filesTab').innerHTML=`<thead><tr><th scope="col">File</th><th scope="col">Gives</th><th scope="col">Status</th><th scope="col">Lines</th><th scope="col">Dates</th></tr></thead><tbody>${FILE_KINDS.map(([k,t,use])=>{const f=by[k],tpl=k==='stock'&&!f&&RUN?.has_stock;
+    return `<tr><td><b>${t}</b></td><td>${use}</td><td>${f||tpl?`<span class="ok" aria-hidden="true">✓</span> Loaded${f?.files.length?`: ${esc(f.files.join(', '))}`:tpl?' from the template':''}`:k==='sales'?'Not loaded. This file is necessary.':'Not loaded'}</td><td class="n">${f?int(f.lines):''}</td><td>${f?.from?`${mon(f.from)} to ${mon(f.to)}`:''}</td></tr>`}).join('')}</tbody>`;
+  $('supClear').hidden=!SUPPLY&&!RUN?.has_stock}
+function renderSupply(s){SUPPLY=s||null;renderFiles();renderChecks()}
+/* One list of points to check, from the sales files and from the other files. */
+const checks=()=>[...(FLAGS?.flags||[]).map(x=>({check:x.level==='check',html:`<b>${esc(x.title)} (${int(x.count)})</b>${esc(mon(x.detail))}`})),
+  ...(SUPPLY?.notes||[]).map(n=>({check:n.level==='warn',html:esc(mon(n.text))}))];
+function renderChecks(){const all=checks(),draw=(id,on)=>{const l=all.filter(x=>x.check===on);$(id).innerHTML=l.map(x=>`<div class="flag${on?' check':''}">${x.html}</div>`).join('')||'<p class="note">The check found no problem.</p>';return l.length};
+  $('checkBox').hidden=!RUN&&!SUPPLY;draw('checkList',true);$('infoBox').hidden=!draw('infoList',false);
+  const sp=FLAGS?.spikes||[];$('spikeBox').hidden=!sp.length;
+  $('spikeTab').innerHTML=`<thead><tr><th scope="col">Part number</th><th scope="col">Name</th><th scope="col">Month</th><th scope="col">Units</th><th scope="col">Normal month</th><th scope="col">Times normal</th><th scope="col">Who bought</th></tr></thead><tbody>${sp.slice(0,100).map(x=>`<tr><td style="white-space:nowrap">${esc(x.material)}</td><td>${esc(x.description)}</td><td>${esc(mon(x.month))}</td><td class="n"><b>${int(x.units)}</b></td><td class="n">${int(x.normal)}</td><td class="n">${(x.times).toFixed(1)}</td><td>${esc(x.customer)}</td></tr>`).join('')}</tbody>`}
 
 /* ----------- order page ----------- */
 let SP=null,OTAB='order',LISTS={},OSHOWN=100;
@@ -759,21 +685,6 @@ function renderPart(d){
 }
 
 /* ----------- load data ----------- */
-function renderReady(caps,src){
-  if(!caps){$('readyList').innerHTML='<li><span class="no">✗</span> No data loaded yet <span class="note">Load sales files or try the demo data.</span></li>';return}
-  const it=[[caps.segmentation,'Put parts into groups',`${caps.months} months of sales.`],
-    [caps.forecast_selection,'Select the best forecast method',caps.forecast_selection?'':'Needs 9 months or more.'],
-    [caps.backtest,'Test the forecast methods',caps.backtest?`Uses the last ${caps.holdout} months.`:'Needs 9 months or more.'],
-    [caps.optimisation,'Calculate stock levels','' ],
-    [caps.has_cost,'Use real part costs',caps.has_cost?'':'No cost column. All parts use the same cost.'],
-    [caps.has_customer,'Weight fleet customers',caps.has_customer?'':'No customer column.'],
-    [!!RUN?.has_stock,'Order list and stock to clear',RUN?.has_stock?'':'Load stock on hand.'],
-    [!!SUPPLY?.open,'Count the units on order',SUPPLY?.open?(SUPPLY.has_stock?'':'Also needs the stock month file.'):'Load purchase orders (optional).'],
-    [caps.months>=6,'Find slow and dead stock',caps.months>12?'':caps.months>=6?'Dead stock needs more than 12 months.':'Needs 6 months or more.'],
-    [!!RUN?.has_stock,'Pesos in dead stock',RUN?.has_stock?'':'Load stock on hand.'],
-    [caps.has_price,'Part classes (ABC)',caps.has_price?'':'Uses units. No sales amount column.']];
-  $('readyList').innerHTML=it.map(([ok,t,n])=>`<li><span class="${ok?'ok':'no'}">${ok?'✓':'✗'}</span> ${esc(t)}${n?` <span class="note">${esc(n)}</span>`:''}</li>`).join('');
-}
 const loadMsg=(t,info)=>{$('loadMsg').innerHTML=info?`<div class="msg info">${t}</div>`:'';if(info){showError('');say($('loadMsg').textContent)}else showError(t)};
 const fault=e=>loadMsg(esc(String(e&&e.message||e).slice(-300)));
 
@@ -785,21 +696,25 @@ async function call(fn,...a){if($('alert').firstChild)showError('');busy(true,'C
   try{return await ask(fn,a)}catch(e){console.error(e);fault(e);return null}finally{busy(false)}}
 /* The calculations use only the values from the last "Apply settings" that passed the checks. */
 const FIELDS=[...document.querySelectorAll('#settings input[type=number]')];
+/* The values that the page does not ask for: [label, value]. A saved file of settings from an earlier version does not change them. */
+const FIXED={m_lead_time:['Months from order to delivery, when no orders and receipts are loaded',1],m_scope:['Plan parts sold in the last … months',12],pct_critical_floor:['Target for critical parts, from the stock file template (%)',98],
+  pct_capital_rate:['Cost of money (% per year)',12],pct_storage_rate:['Storage cost (% of part cost per year)',5],pct_omega0:['Loss of value (% per year)',2],pct_omega1:['Extra loss of value for each month without sales (%)',1],m_tau:['Months without sales before the extra loss',6],
+  m_order_cost:['Order cost for each part line (₱)',50],pct_rho:['Chance that a lost sale also loses the next visit (%)',0],m_clv:['Service value of one visit (₱)',3000],pct_salvage_rate:['Scrap value (% of part cost)',5],m_excess_horizon_years:['Years that extra stock stays on the shelf',3],
+  m_tmp_kappa:['TMP limit for each order (× normal monthly sales, 0 = none)',0],m_max_lines:['Maximum number of part lines (0 = no limit)',0],m_budget:['Stock budget (₱, 0 = none)',0],
+  d_slow_months:['Slow: no sale for … months or more',6],d_dead_months:['Dead: no sale for … months or more',12],d_warn_months:['At risk: no sale for … months or more',3],d_scrap_months:['Suggest scrap or write-off after … months',24],
+  x_a_share:['Class A: parts that make the first … % of sales',80],x_b_share:['Class B: up to … % of sales',95]};
+const FIXED_VALUES=Object.fromEntries(Object.entries(FIXED).map(([k,v])=>[k,v[1]]));
+$('fixedTab').innerHTML=`<thead><tr><th scope="col">Value</th><th scope="col" class="n">Used</th></tr></thead><tbody>${Object.values(FIXED).map(([t,v])=>`<tr><td>${esc(t)}</td><td class="n">${int(v)}</td></tr>`).join('')}</tbody>`;
 const readFields=()=>Object.fromEntries(FIELDS.map(e=>[e.id,e.value]));
 let APPLIED=readFields();
-function applied(id){return APPLIED[id]}
-const group=(p,div=1)=>Object.fromEntries(Object.entries(APPLIED).filter(([k])=>k.startsWith(p)).map(([k,v])=>[k.slice(p.length),+v/div]));
+const applied=id=>APPLIED[id]??FIXED_VALUES[id];
+const group=(p,div=1)=>Object.fromEntries(Object.entries({...FIXED_VALUES,...APPLIED}).filter(([k])=>k.startsWith(p)).map(([k,v])=>[k.slice(p.length),+v/div]));
 const fieldName=e=>e.closest('label').firstChild.textContent.trim();
 function fieldError(e){const v=e.validity,n=+e.value;
   if(v.badInput||v.valueMissing||e.value==='')return 'Enter a number.';
   if(v.rangeUnderflow)return `Enter ${int2(e.min)} or more.`;
   if(v.rangeOverflow)return `Enter ${int2(e.max)} or less.`;
   if(!e.hasAttribute('step')&&!Number.isInteger(n))return 'Enter a whole number.';
-  const x=id=>+$(id).value;
-  if(e.id==='d_slow_months'&&n<=x('d_warn_months'))return 'Must be more than the "At risk" months.';
-  if(e.id==='d_dead_months'&&n<=x('d_slow_months'))return 'Must be more than the "Slow" months.';
-  if(e.id==='d_scrap_months'&&n<x('d_dead_months'))return 'Must not be less than the "Dead" months.';
-  if(e.id==='x_b_share'&&n<=x('x_a_share'))return 'Must be more than the class A share.';
   return ''}
 const int2=v=>(+v).toLocaleString('en-US');
 function showFieldError(e,msg){const id=e.id+'_err';let m=$(id);
@@ -810,8 +725,8 @@ function checkFields(){const bad=[];for(const e of FIELDS){const m=fieldError(e)
 function settings(){const o={...group('m_'),...group('pct_',100)};
   o.eta=1-o.lost;delete o.lost;o.omega_max=0.5;return o}
 async function runAll(){const r=await call('run',settings());if(!r)return false;if(r.error){fault(r.error);return false}
-  renderRun(r);renderReady(window.CAPS||{},'');await refreshDead();await refreshMix();await refreshFlags();await refreshSupplyPage();OLD=await call('old_stock');renderOverview();
-  ANALYST=false;go(PAGE);renderMoney();return true}
+  renderRun(r);await refreshDead();await refreshMix();await refreshFlags();await refreshSupplyPage();OLD=await call('old_stock');renderOverview();
+  ANALYST=false;renderFiles();go(PAGE);renderMoney();return true}
 /* The part detail opens over the list. The dialog keeps the keyboard inside, closes with Escape, and Close returns to the same row.
    To open it from another list, give its rows class "click" and data-m, put the part number in a .rowbtn, and call openRows(id). */
 let PANEL_LIST='foundTab';
@@ -842,9 +757,9 @@ async function renderHow(run){
   svgScatter('figScatter',a.points);
 }
 
-const LOCKED='#load input[type=file],#useDemo,#useDemoStock,#useDemoSupply,#emptyDemo,#apply,#runBt';
+const LOCKED='#load input[type=file],#useDemo,#emptyDemo,#apply,#runBt';
 function boot(){
-  renderReady(null);
+  renderFiles();
   document.querySelectorAll(LOCKED).forEach(b=>b.disabled=true);
   const fail=(t,e)=>{engine(t,'err');const why='The calculator could not start. Reload the page to try again.';
     $('emptyNote').textContent=why;loadMsg(esc(why)+(e?`<br><span class="note">Details: ${esc(String(e&&e.message||e).slice(0,300))}</span>`:''))};
@@ -866,19 +781,20 @@ const auditHtml=a=>`<p>${int(a.raw_lines)} lines read. ${int(a.cancelled_lines_r
 /* ----------- events ----------- */
 /* The five pages, and the Files page that the header opens. MOVED: names of earlier versions of this page, so old bookmarks work. */
 const PAGES={summary:'Summary',clear:'Clear',order:'Order',count:'Count',method:'Method',load:'Files'};
-const MOVED={overview:'summary',decisions:'summary',dead:'clear',supply:'order',how:'method',parts:'method',settings:'method',mix:'method',ret:'method',fcheck:'method'};
+const MOVED={overview:'summary',decisions:'summary',dead:'clear',supply:'order',how:'method',parts:'method',settings:'method',mix:'method',ret:'method',fcheck:'method',checks:'load'};
 const pageOf=t=>PAGES[t]?t:MOVED[t];
-let PAGE='summary';try{PAGE=pageOf(localStorage.getItem('tqa_page'))||PAGE}catch(e){}
+let LAST='summary';try{LAST=pageOf(localStorage.getItem('tqa_page'))||LAST}catch(e){}
+let PAGE=LAST;
 /* A page without data shows the start screen. The Order page can work with the order files only. */
 const noData=t=>!RUN&&t!=='load'&&t!=='method'&&!(t==='order'&&!$('spView').hidden);
 /* Show one page. With user = true, it also adds a history step (so Back works). Focus moves to the page heading unless the user used the menu. */
-function go(t,user,keepFocus){const set=t==='settings';t=PAGE=pageOf(t);
+function go(t,user,keepFocus){const part={settings:'setHead',checks:'checkHead'}[t];t=PAGE=pageOf(t);if(t!=='load')LAST=t;
   document.querySelectorAll('#tabs a').forEach(x=>x.hash==='#'+t?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
   const show=noData(t)?'start':t;document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==show);
   document.title=`${PAGES[t]} – TQA Parts Planner`;
   try{if(t!=='load')localStorage.setItem('tqa_page',t);if(user&&location.hash!=='#'+t)history.pushState(null,'','#'+t)}catch(e){}
-  if(user){for(const d of ['panel','found'])if($(d).open)$(d).close();scrollTo(0,0);if(!keepFocus){const h=[...document.querySelectorAll(`#${show} h1`)].find(h=>h.offsetParent);if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}}
-  if(set){$('setHead').scrollIntoView();$('setHead').focus({preventScroll:true})}
+  if(user){$('doneMsg').hidden=true;for(const d of ['panel','found'])if($(d).open)$(d).close();scrollTo(0,0);if(!keepFocus){const h=[...document.querySelectorAll(`#${show} h1`)].find(h=>h.offsetParent);if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}}
+  if(part&&$(part).offsetParent){$(part).scrollIntoView();$(part).focus({preventScroll:true})}
   if(t==='method'&&LIVE&&!ANALYST){ANALYST=true;renderHow(false)}}
 const fromHash=()=>{const t=location.hash.slice(1);if(!pageOf(t))return false;go(t);return true};
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;
@@ -925,7 +841,7 @@ const hold=(kind,files)=>{HELD[kind]=files;return keepFiles(kind)};
 const holdSupply=files=>{const names=new Set(files.map(f=>f.name));return hold('supply',[...(HELD.supply||[]).map(b=>b.filter(f=>!names.has(f.name))).filter(b=>b.length),files])};
 async function dropSupply(){delete HELD.supply;if(!$('keep').checked)return;try{await store('readwrite',s=>s.delete('supply'));await keepStatus()}catch(e){await keepStatus('The browser did not delete the saved files.')}}
 async function replaySupply(){let sup=null;for(const b of HELD.supply||[]){const v=copyOf(b);busy(true,'Reading files…');
-  try{const r=await ask('load_supply',[v],v.map(d=>d.data));if(r.error)fault(r.error);else sup=r.supply}catch(e){fault(e)}finally{busy(false)}}return sup}
+  try{const r=await ask('load_files',[v],v.map(d=>d.data));if(r.error)fault(r.error);else sup=r.supply}catch(e){fault(e)}finally{busy(false)}}return sup}
 const bytes=async files=>{const d=[];for(const f of files)d.push({name:f.name,data:await f.arrayBuffer()});return d};
 /* The calculator takes the bytes it gets, so give it a copy. */
 const copyOf=files=>files.map(f=>({name:f.name,data:f.data.slice(0)}));
@@ -942,48 +858,46 @@ async function restore(){let kept={};
     if(checkFields().length){FIELDS.forEach(e=>e.value=e.defaultValue);checkFields()}
     APPLIED=readFields()}
   delete kept.settings;Object.assign(HELD,kept);if(kept.decisions)DECIDED=kept.decisions;await keepStatus();
-  if(kept.sales){$('emptyNote').textContent='Loading your saved files…';await useSales(kept.sales,true);$('emptyNote').textContent='The calculator is ready.'}
+  if(kept.sales){$('emptyNote').textContent='Loading your saved files…';await useFiles(kept.sales,true);$('emptyNote').textContent='The calculator is ready.'}
   else if(kept.supply){renderSupply(await replaySupply());await refreshSupplyPage();go(PAGE)}}
-/* Read the sales files, then the other files that are already loaded, and make the plan once. */
-async function loadSales(files){if(!files.length||!LIVE)return;
-  let data;try{data=await bytes(files)}catch(e){fault(e);return}
-  await useSales(data)}
-async function useSales(files,again){
+/* Read files of any type, make the plan once, and show the result. again = the files that this browser kept. */
+async function loadFiles(files){if(!files.length||!LIVE)return;$('doneMsg').hidden=true;
+  let held;try{held=await bytes(files)}catch(e){fault(e);return}
+  await useFiles(held)}
+async function useFiles(files,again){
   const data=copyOf(files);
   busy(true,'Reading files…');let r=null;
-  try{r=await ask('load_upload',[data],data.map(d=>d.data))}catch(e){console.error(e);fault(e)}finally{busy(false)}
+  try{r=await ask('load_files',[data],data.map(d=>d.data))}catch(e){console.error(e);fault(e)}finally{busy(false)}
   if(!r)return false;
   if(r.error){loadMsg(esc(r.error));return false}
-  if(r.source==='supply'){await holdSupply(files);await supplyDone(r);return false}
-  /* Orders, receipts and stock that came with the sales files are remembered on their own, so "Remove these files" can forget them. */
-  if(!again){const names=new Set((r.supply?.files||[]).flatMap(f=>f.files)),extra=files.filter(f=>names.has(f.name));
-    if(extra.length)await holdSupply(extra);await hold('sales',files.filter(f=>!extra.includes(f)))}
+  const ig=new Set(r.ignored||[]),sales=new Set(r.sales||[]);
+  /* Orders, receipts and stock are remembered on their own, because new sales files do not replace them. */
+  if(!again){const extra=files.filter(f=>!sales.has(f.name)&&!ig.has(f.name));
+    if(extra.length)await holdSupply(extra);if(sales.size)await hold('sales',files.filter(f=>sales.has(f.name)))}
   let sup=r.supply;
-  if(HELD.supply&&(again||SOURCE==='demo'||(RUN?.has_stock&&!r.stock)))sup=await replaySupply()||sup;
+  if(sales.size){
+    if(HELD.supply&&(again||SOURCE==='demo'||(RUN?.has_stock&&!r.stock)))sup=await replaySupply()||sup;
+    SOURCE='upload';AUDIT=r.audit;SALES_FILES=[...sales];window.CAPS=r.caps;$('dataChip').classList.add('on');$('dataChip').querySelector('span').textContent=`Files: ${mon(r.audit.months[0])} to ${mon(r.audit.months.at(-1))}`;$('audit').innerHTML=auditHtml(r.audit)}
   renderSupply(sup);
-  SOURCE='upload';$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent=`Files: ${mon(r.audit.months[0])} to ${mon(r.audit.months.at(-1))}`;
-  $('audit').innerHTML=auditHtml(r.audit);
-  loadMsg(`Loaded ${int(r.audit.clean_lines)} sales lines for ${int(r.audit.parts)} parts, ${r.caps.months} months. Select a page in the menu to see the result.`,true);
-  await runAll();renderReady(r.caps);return true;
-}
+  const not=ig.size?` The planner did not read these files, because their columns do not fit: ${esc([...ig].join(', '))}.`:'';
+  if(!window.CAPS){await refreshSupplyPage();go(PAGE);loadMsg(`${plural(files.length-ig.size,'file')} loaded.${not} Load the sales files to make the plan.`,true);return true}
+  if(!(await runAll()))return false;
+  if(!again)showResult(`${plural(files.length-ig.size,'file')} loaded.${not}`);return true}
+/* After loading, go to the last used page. The line at the top says what to look at. */
+function showResult(t){const n=checks().filter(x=>x.check).length;loadMsg('');if(PAGE==='load')go(LAST,true);
+  $('doneMsg').innerHTML=`${t}${RUN?.has_stock?'':' Load the stock month file to see what to clear, order and count.'}${n?` <a href="#checks">${plural(n,'point')} to check in the data</a>.`:''}`;$('doneMsg').hidden=false;say($('doneMsg').textContent)}
 /* Clear the field after reading, so the same file can be loaded again. */
 const take=e=>{const f=[...e.target.files];e.target.value='';return f};
-$('fileSales').onchange=e=>loadSales(take(e));
-$('fileStock').onchange=e=>loadSupply(take(e));
+$('files').onchange=e=>loadFiles(take(e));
 $('supClear').onclick=async()=>{const had=!!(RUN?.has_stock||RUN?.lead);if(!(await call('clear_supply')))return;await dropSupply();renderSupply(null);
-  if(had&&window.CAPS){await runAll();renderReady(window.CAPS)}else{await refreshDead();await refreshSupplyPage();renderOverview();go(PAGE)}loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('fileStock').focus()};
-for(const [z,inp] of [['dropSales','fileSales'],['dropStock','fileStock']]){const d=$(z);
-  d.ondragover=e=>{e.preventDefault();d.classList.add('hot')};d.ondragleave=()=>d.classList.remove('hot');
-  d.ondrop=e=>{e.preventDefault();d.classList.remove('hot');if(inp==='fileSales')loadSales([...e.dataTransfer.files]);else loadSupply([...e.dataTransfer.files])}}
-async function loadDemo(files){const r=await call('load_demo');if(!r)return false;if(r.error){loadMsg(esc(r.error));return false}
-  if(files)r.supply=(await call('load_demo_supply'))?.supply;renderSupply(r.supply);SOURCE='demo';$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent='Files: fake demo, Jan 2024 to Jun 2025';$('audit').innerHTML=auditHtml(r.audit);
-  await runAll();renderReady(r.caps);loadMsg('The demo data is loaded. It is fake data. Select a page in the menu to see the result.',true);return true}
-$('useDemo').onclick=()=>loadDemo();
-$('emptyDemo').onclick=async()=>{if(await loadDemo(true))go(PAGE,true)};
+  if(had&&window.CAPS){await runAll()}else{await refreshDead();await refreshSupplyPage();renderOverview();go(PAGE)}loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('files').focus()};
+{const d=$('drop');d.ondragover=e=>{e.preventDefault();d.classList.add('hot')};d.ondragleave=()=>d.classList.remove('hot');
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('hot');loadFiles([...e.dataTransfer.files])}}
+async function loadDemo(){$('doneMsg').hidden=true;const r=await call('load_demo');if(!r)return;if(r.error){loadMsg(esc(r.error));return}
+  const x=await call('load_demo_supply');SOURCE='demo';AUDIT=r.audit;SALES_FILES=['demo_sales.csv'];window.CAPS=r.caps;$('dataChip').classList.add('on');$('dataChip').querySelector('span').textContent='Files: fake demo, Jan 2024 to Jun 2025';$('audit').innerHTML=auditHtml(r.audit);renderSupply(x?.supply);
+  if(await runAll()){loadMsg('');go(LAST,true)}}
+$('useDemo').onclick=$('emptyDemo').onclick=loadDemo;
 $('emptyLoad').onclick=()=>go('load',true);
-$('useDemoStock').onclick=async()=>{if(SOURCE!=='demo'&&!(await loadDemo()))return;const r=await call('load_demo_stock');if(!r||r.error)return;renderSupply(r.supply);
-  await runAll();renderReady(window.CAPS);loadMsg(`The demo stock file is loaded: ${int(r.rows)} fake parts. Select a page in the menu to see the result.`,true)};
-$('useDemoSupply').onclick=async()=>{if(SOURCE!=='demo'&&!(await loadDemo()))return;await supplyDone(await call('load_demo_supply'),true)};
 const TPL='material,on_hand,on_order,lead_time,critical,pack_size,salvage_value,unit_cost\nDEMO-0001,35,10,1,FALSE,1,,\nDEMO-0002,120,0,1,TRUE,1,,\n';
 const copy=async(t,el,msg)=>{try{await navigator.clipboard.writeText(t);$(el).textContent=msg}catch(e){$(el).textContent='The browser blocked the copy.'}};
 $('copyTpl').onclick=()=>copy(TPL,'tplNote','Template copied. Paste it into Excel, add your parts, and save as CSV.');

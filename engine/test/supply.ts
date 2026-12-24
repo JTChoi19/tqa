@@ -84,6 +84,15 @@ E.clearSupply(); assert.equal(plan(E), base);
 const E2 = new Engine(highs); E2.loadTables([sales, ...sup]); assert.equal(plan(E2), withStock, 'all files in one upload');
 const E3 = new Engine(highs); assert.equal((E3.loadTables(sup) as any).source, 'supply'); E3.loadTables([sales]); assert.equal(plan(E3), withStock, 'supply files first');
 assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
+// one drop with files of all types: the unknown file is named, and it does not stop the other files
+{
+  const e: any = new Engine(null), odd: RawTable = { file: 'odd.csv', sheet: '', rows: [['A', 'B'], ['1', '2']] };
+  const all: any = e.loadTables([demo('demo_sales.csv'), demo('demo_stock_month.csv'), odd]);
+  assert.deepEqual([all.sales, all.ignored], [['demo_sales.csv'], ['odd.csv']]); assert.ok(all.supply.stock);
+  const more: any = e.loadTables([demo('demo_orders.csv'), odd]);
+  assert.equal(more.source, 'supply'); assert.deepEqual(more.ignored, ['odd.csv']); assert.ok(e.loaded && e.supply.stock && e.supply.orders);
+  assert.match(e.loadTables([odd]).error, /No usable sales lines/); assert.ok(e.supply.orders);
+}
 // fake and real files do not mix, unknown files are named, and the newest stock file is used
 {
   const e = new Engine(highs); e.loadTables([sales], true); e.loadSupply(sup, true);

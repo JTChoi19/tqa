@@ -290,7 +290,7 @@ smo.to_csv(OUT / "demo_stock_month.csv", index=False)
 # the browser version (docs/) loads its own copy
 WEB = OUT.parent / "docs" / "data"
 if WEB.exists():
-    for f in ["demo_sales.csv", "demo_stock.csv", "demo_orders.csv", "demo_receipts.csv",
+    for f in ["demo_sales.csv", "demo_orders.csv", "demo_receipts.csv",
               "demo_stock_month.csv"]:
         (WEB / f).write_bytes((OUT / f).read_bytes())
 print(len(sales), "sales lines,", len(stock), "parts")

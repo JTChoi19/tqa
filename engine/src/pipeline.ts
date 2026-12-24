@@ -109,7 +109,7 @@ export interface Lines {
   period: Int32Array; material: string[]; material_desc: Cell[]; material_group_desc: Cell[];
   qty: Float64Array; revenue: Float64Array; cost: Float64Array;
   customer_code: Cell[]; customer_name: Cell[]; vehicle_model: string[]; vehicle_family: string[];
-  /** Month of the invoice date (else the sheet month), and the vehicle fields. Used by retention only. */
+  /** Month of the invoice date (else the sheet month), and the vehicle fields. Used by the data check only. */
   visit_period: Int32Array; order_type: Cell[];
   /** Line list price (SRP) and discount amount, NaN when the file has no such column. Used for the unit amounts only. */
   srp: Float64Array; discount: Float64Array;
@@ -124,7 +124,7 @@ export interface Caps {
   segmentation: boolean; forecast_selection: boolean; backtest: boolean; full_backtest: boolean;
   optimisation: boolean; holdout: number;
 }
-export interface Built { lines: Lines; monthly: Monthly; master: Master; audit: Record<string, unknown>; capabilities: Caps }
+export interface Built { lines: Lines; monthly: Monthly; master: Master; audit: Record<string, unknown>; capabilities: Caps; files: string[] }
 
 export function buildFromTables(tables: RawTable[], imputeMissing = true): Built {
   const frames: Frame[] = [], log: string[] = [];
@@ -145,7 +145,7 @@ export function buildFromTables(tables: RawTable[], imputeMissing = true): Built
   const caps = capabilities(lines, monthly);
   if (!caps.has_cost) { master.unit_cost.fill(NaN); master.unit_margin.fill(NaN); }
   if (!caps.has_price) master.unit_price.fill(NaN);
-  return { lines, monthly, master, audit, capabilities: caps };
+  return { lines, monthly, master, audit, capabilities: caps, files: [...new Set(frames.map(f => f.file))] };
 }
 
 function capabilities(l: Lines, M: Monthly): Caps {
