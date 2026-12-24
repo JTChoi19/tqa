@@ -103,6 +103,7 @@ const api: Record<string, (...a: any[]) => any> = {
   order_csv() { return engine!.orderCsv(); },
   start_list() { return engine!.startList(); },
   stop_list(s: any) { return engine!.stopList(s); },
+  sold_later() { return engine!.soldLater(); },
   old_stock() { return engine!.oldStock(); },
   what_if(base: any, variants: any[]) { progress('Calculating the what-if plans…'); return engine!.whatIf(base, variants); },
   mix(s: any) { return engine!.mix(s); },

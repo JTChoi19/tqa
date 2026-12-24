@@ -139,8 +139,7 @@ export function deadStock(M: Monthly, S: Seg, l: Lines | null, stock: DeadStock 
     const age = Math.min(msl ?? Infinity, sinceGot ?? Infinity);
     if (isStuck(status)) {
       if (clear === 0) way = (oh > 0) ? WAYS.plan : WAYS.hold;
-      else if (age >= o.scrap_months) way = WAYS.scrap;
-      else way = WAYS.discount;
+      else way = age >= o.scrap_months ? WAYS.scrap : age >= o.dead_months ? WAYS.discount : WAYS.hold;
     } else if (status === 'At risk' || status === 'New') way = WAYS.hold;
     if (modelLeaving) why += ` Most sales were for the ${models[0]}, and this model visits the workshop much less now.`;
     if (rc && isStuck(status)) why += got === undefined ? ` No receipt in the data (from ${perStr(rc.first)}).` : ` Last receipt: ${perStr(got)}.`;

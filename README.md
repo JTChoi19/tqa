@@ -7,9 +7,11 @@ of each part to select the stock level. The page has five parts:
 
 - **Summary** (management): the share of the stock value that does not move against the TMP limit, the stock value for
   each choice of stock money, and the sales that came from old stock. It prints on one page.
-- **Clear** (management): the parts on the shelf that do not sell, the largest value first. For each part, select scrap,
-  write off, discount or keep, then print one approval sheet or download the decisions. Parts that show use in the stock
-  file, and parts that first came in during the last 12 months, are not in the list.
+- **Clear** (management): the parts on the shelf that do not sell, in three groups by the age of the last sale or receipt.
+  Each group has one suggested action (scrap or write off, discount, or keep 6 more months) and one approval. "Sold later" shows how
+  many parts like these sold again in a test on past months. Hold back a part, or paste a list of parts to hold back. Print
+  a one-page approval sheet, or download the full part list. Parts that show use in the stock file, and parts that first
+  came in during the last 12 months, are not in a group. Parts from a new stock file need a new approval.
 - **Order** (parts team): the fast-moving parts to order now with the quantity and the cost, the late orders to follow
   up, and the parts that came in again but do not move.
   A second list, "Start to stock", has parts that sell sometimes and have an empty shelf.
