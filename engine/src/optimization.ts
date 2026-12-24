@@ -271,6 +271,15 @@ export function solve(highs: any, inp: Inp, p: Params, cand: Cand): SolveResult 
   };
 }
 
+/** Share of one day of demand that the stock on the shelf can supply, with no delivery on that day. */
+export function fillOneDay(onHand: number, mu: number, sigma: number): number {
+  const m = Number.isNaN(mu) ? 0 : Math.max(mu, 0), sg = Number.isNaN(sigma) ? 0 : Math.max(sigma, 0);
+  if (!(m > 0)) return 1;
+  if (!(onHand > 0)) return 0;
+  const d = 12 / 365.25;
+  return Math.min(Math.max(1 - loss(onHand, m * d, Math.max(sg * sg, m) * d) / (m * d), 0), 1);
+}
+
 /** Same cost model at a given level per part: the candidate nearest the level (the smaller one on ties). */
 export function evaluateLevels(c: Cand, nParts: number, level: (i: number) => number): Int32Array {
   const best = new Int32Array(nParts).fill(-1), bd = new Float64Array(nParts).fill(Infinity);

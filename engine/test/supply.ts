@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import loadHighs from 'highs';
 import { Engine, type RawTable } from '../src/engine';
-import { dayStr, joinSupply, parseDay, plannerStock, readSupply, splitTables, supplyReport } from '../src/supply';
+import { dayStr, joinSupply, leadTimes, parseDay, plannerStock, readSupply, splitTables, supplyReport } from '../src/supply';
 import { parseCsv } from '../src/util';
 
 const demo = (f: string): RawTable => ({ file: f, sheet: '', rows: parseCsv(readFileSync(new URL('../../demo/' + f, import.meta.url), 'utf8')) });
@@ -53,6 +53,22 @@ for (const bad of ['', 'x', '2026-02-30', null]) assert.ok(Number.isNaN(parseDay
   const one = T('PO.xlsx', 'JAN', PO, po('2026-01-05', 'P1', 'A', '2', '0')), st = (f: string) => T(f, 'S', ST, ['A', 'x', '4', 'A', '1', '7']);
   let f = readSupply([one, st('oct.xlsx')]); f = readSupply([one, st('nov.xlsx')], f);
   assert.deepEqual([...f.keys()].sort(), ['PO.xlsx', 'nov.xlsx']); assert.equal(joinSupply(f).orders!.n, 1);
+}
+// delivery times: 9 of 10 lines, own time for a part with 10 lines or more, cancelled and old lines are not used
+{
+  const orders: (string | null)[][] = [], got: string[][] = [];
+  const add = (no: string, mat: string, days: number, month = '06', del: string | null = null) => {
+    orders.push(po(`2026-${month}-01`, no, mat, '1', '0', del)); got.push([dayStr(parseDay(`2026-${month}-01`) + days), mat, '1', 'D' + no, '10', no, '1', '101']);
+  };
+  for (let i = 0; i < 10; i++) add('A' + i, 'A', i < 9 ? 2 : 20);
+  for (let i = 0; i < 20; i++) add('B' + i, 'B' + i, 1);
+  for (let i = 0; i < 3; i++) add('S' + i, 'SLOW', 28);
+  add('X', 'A', 29, '06', 'L');
+  orders.push(po('2024-01-01', 'OLD', 'A', '1', '0')); got.push(['2024-03-01', 'A', '1', 'DOLD', '10', 'OLD', '1', '101']);
+  const { s, r } = read(T('PO.xlsx', 'JUN', PO, ...orders), T('GR.xlsx', 'JUN', GR, ...got)), l = leadTimes(s)!;
+  assert.deepEqual([l.lines, l.median, l.usual, l.own], [33, 1, 20, 1]);
+  assert.equal(l.by.get('A'), 2); assert.equal(l.by.get('SLOW'), 28); assert.equal(l.by.get('B1'), undefined);
+  assert.equal(r.lead!.usual, 20); assert.equal(leadTimes(read(T('PO.xlsx', 'JUN', PO, ...orders)).s), null);
 }
 // the demo files: never read as sales, and the sales plan stays the same
 const sales = demo('demo_sales.csv'), sup = ['demo_orders.csv', 'demo_receipts.csv', 'demo_stock_month.csv'].map(demo);
@@ -104,5 +120,23 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.equal(e.countCsv({ count_parts: 1 }).trim().split('\n').length, 2);
   e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'FRESH', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
   e.clearSupply(); assert.equal((e.dead({}) as any).receipts, null);
+}
+// "now" with a stock file is the real stock, and a part that does not sell gets "Stop stocking"
+{
+  const e: any = new Engine(highs); e.loadTables([sales, ...sup]);
+  const run = e.run({ review_period: 0.25 }), plan: any[] = e.st.plan, st = plannerStock(e.supply)!;
+  const oh = new Map(st.parts.map((p, i) => [p, st.cols.on_hand[i]])), oo = new Map(st.parts.map((p, i) => [p, st.cols.on_order[i]]));
+  for (const q of plan) {
+    const h = oh.get(q.material) ?? 0;
+    assert.equal(q.cur_OH, h); assert.equal(q.current_level, h + (oo.get(q.material) ?? 0));
+    if (h > 0 && q.S === 0) assert.equal(q.action, 'Stop stocking', q.material);
+    if (q.mu > 0 && h === 0) assert.equal(q.cur_fill, 0);
+  }
+  assert.equal(run.headline.lines_now, plan.filter(q => q.cur_OH > 0).length);
+  assert.ok(run.lead.usual >= 1); assert.ok(run.rules.every((g: any) => g.rule.includes('every week') || g.rule.startsWith('Do not keep')));
+  // customers who wait cost less than lost sales, so the plan needs less stock; the session plan does not change
+  const [half, wait] = e.whatIf({ review_period: 0.25, emergency_premium: 0.02 }, [{ eta: 0.5 }, { eta: 1 }]);
+  assert.ok(wait.headline.value_rec < half.headline.value_rec); assert.equal(e.st.plan, plan);
+  e.clearSupply(); assert.equal(e.lead, null);
 }
 console.log('supply checks passed.', JSON.stringify(r.supply.open), r.supply.notes.length, 'notes');

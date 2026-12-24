@@ -29,13 +29,13 @@
 ### Placeholders until TQA provides data
 | Input | Default |
 |---|---|
-| Review period R | 1 month |
-| Lead time L | 1 month |
+| Review period R | 0.25 month (one week) |
+| Lead time L | 1 month, used only when no orders and receipts are loaded |
 | Capital cost r | 12% |
 | Storage r_s | 5% |
 | ω₀ / ω₁ / ω_max / τ | 2% / 1% per month / 50% / 6 months |
-| η | 0.5 |
-| ε | 20% of cost |
+| η (share of customers who wait) | 0.5. **Not confirmed.** The page asks for the share of lost sales, 1 − η |
+| ε (extra cost of a wait) | 2% of cost. **Not confirmed.** Example value |
 | A | ₱50 per line per cycle |
 | β* | 95% |
 | Critical floor | 98% |
@@ -46,7 +46,13 @@ Budget, volume, N_max, O_max and κ are off by default.
 
 Stock data goes in a stock CSV, uploaded on the Load data page (the older notes call it **part_attributes.csv**). Its columns are `material, on_hand, on_order, lead_time, volume, critical, pack_size, salvage_value, unit_cost`. Every column is optional, and the tab has a template to download.
 
-The engine also reads three SAP exports (`engine/src/supply.ts`): purchase orders, goods receipts and the stock month file. The stock month file gives `on_hand` and `unit_cost` (MAP; a zero cost means "not known"). Open order lines that are 90 days old or less give `on_order`. Older open lines are reported, but they are not counted. Lead times from the receipts are not used in the plan yet.
+The engine also reads three SAP exports (`engine/src/supply.ts`): purchase orders, goods receipts and the stock month file. The stock month file gives `on_hand` and `unit_cost` (MAP; a zero cost means "not known"). Open order lines that are 90 days old or less give `on_order`. Older open lines are reported, but they are not counted. Lead times also come from these files (see below).
+
+### Real inputs (2026-12-24)
+* **Lead time.** Days from the order date to the first receipt of each order line (PO number and material), for receipts in the last 12 months. The plan uses the 90th percentile, because the model has no lead time variance. A part with 10 or more lines has its own value. A part with 3 to 9 lines uses the longer of the value for all parts and its own median. Other parts use the value for all parts. A `lead_time` in the stock CSV wins.
+* **Shortage cost.** When the usual delivery is short, a wait does not need a rush order. ε is now the extra cost of a normal wait, and it was 20% before. Both η and ε change the plan a lot, so Stock decisions always shows the plan for two cases: half of the sales lost, and all customers wait.
+* **Now, with a stock file.** The current level is on hand + on order. "Ready now" is the expected share of one day of demand that the stock on hand can supply. Before, the model read one day's stock as the usual maximum level, and "ready now" was too low. Without a stock file, "now" is still an estimate from the 12-month average rule, and it depends on R and L.
+* The engine defaults in `optimization.ts` keep the thesis values. The page sends its own values. The parity test uses the thesis values.
 
 ### Known limits
 * Parts that never sold in the window are invisible until on-hand data arrives.
