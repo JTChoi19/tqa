@@ -12,10 +12,11 @@ to select the stock level. The page has five parts:
   file, and parts that first came in during the last 12 months, are not in the list.
 - **Order** (parts team): the fast-moving parts to order now with the quantity and the cost, the late orders to follow
   up, and the parts that came in again but do not move.
+  A second list, "Start to stock", has parts that sell sometimes and have an empty shelf.
 - **Count** (parts team): 25 parts to count each day (a setting). Type the units on the shelf, see the difference from SAP, and
   download the counts to correct SAP. The Clear and Order pages show the counts that differ from SAP.
 - **Method** (analysts): how the planner works, the test of the forecast methods, the part classes and groups, the full stock
-  plan and the old open orders as files, six settings, and the fixed values that the planner uses.
+  plan and the old open orders as files, seven settings, and the fixed values that the planner uses.
 
 **Files** in the header opens the page to load data: one drop area for the four SAP exports, then the page shows the
 result. New sales files replace the old ones; the other files add to them. It also has a data check (repeated sheets, missing months, returns,

@@ -1,4 +1,5 @@
 // Plain-language decisions from the plan (port of tqa/recommend.py). Wording follows ASD-STE100.
+import type { RuleEffect } from './stockrule';
 import { commas, fixed, fmtG, median } from './util';
 
 export const GROUP_NAMES: Record<string, string> = {
@@ -24,7 +25,7 @@ const WHY: Record<string, string> = {
   'Stop stocking': 'Sales are rare. A shelf stock costs more than a special order when a customer asks.',
   'Keep less': 'The current level is more than the expected sales need.',
   'Keep more': 'The current level is too low. Customers wait too often.',
-  'Start stocking': 'Customers ask for this part often. A small stock prevents waits.',
+  'Start stocking': 'The part sells often enough. A small stock prevents waits.',
   'No change': 'The current level is correct.',
 };
 
@@ -38,9 +39,11 @@ export function classify(rec: number, cur: number): string {
   return 'No change';
 }
 
-export function reason(a: string, mu: number, dm: number, n: number, drop: boolean): string {
+export function reason(a: string, mu: number, dm: number, n: number, drop: boolean, rule: RuleEffect = null): string {
   const sold = `Sold in ${Math.trunc(dm)} of ${Math.trunc(n)} months. Forecast: ${fixed(mu, 1)} units a month.`;
   let why = WHY[a];
+  if (rule === 'usual' && a !== 'Keep less') why = 'The new maximum is one usual order, so the next customer does not wait.';
+  if (rule === 'rare') why = 'The part sold in too few months to keep stock. Order it when a customer asks.';
   if (drop) {
     why = 'Sales fell to almost zero in the last 3 months. A newer part may replace this part.';
     if (a === 'Stop stocking') why += ' Do not order more. Sell the remaining stock first.';

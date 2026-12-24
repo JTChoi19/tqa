@@ -56,6 +56,14 @@ The engine also reads three SAP exports (`engine/src/supply.ts`): purchase order
 * **Older receipts as extra history: tested, not used.** Receipts from before the first sales month can stand in for sales. In the tests the forecast error was slightly lower, but the forecast was too low more often, which gives more shortages.
 * The engine defaults in `optimization.ts` keep the thesis values. The page sends its own values. The parity test uses the thesis values.
 
+### Rule for parts that rarely sell (2026-12-24)
+The service target counts units, so a few parts with many units can meet it while many other parts get no stock. After the solver, `engine/src/stockrule.ts` changes the levels:
+* A part that sold in fewer than `min_months` (3) months gets no stock.
+* Another part gets one usual order or more (the 75th percentile of its sale line quantities), if that order costs `usual_max_cost` (₱10,000) or less.
+* Critical parts keep the level of the solver. The rule is off when the data has fewer than 12 months, or when `min_months` is 0 (the engine default, which the parity test uses).
+
+The model can no longer promise the target after this rule: it is a model estimate. TQA can change the ₱10,000 limit, which was selected on past months of TQA data.
+
 ### Known limits
 * Parts that never sold in the window are invisible until on-hand data arrives.
 * The inventory replay uses one α (0.3) for every method.

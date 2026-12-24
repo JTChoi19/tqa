@@ -12,6 +12,7 @@ import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
 import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, receivedIn, DAYS_PER_MONTH, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
 import { oldStock } from './oldstock';
+import { RULE_MIN_DATA, ruleLevel, usualOrders, type RuleEffect } from './stockrule';
 import { openList, OPEN_COLS, ORDER_COLS, orderRows, supplyPage, supplySummary, type OpenFilter } from './supplypage';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
@@ -204,10 +205,23 @@ export class Engine {
       basis = `Estimated current rule: average monthly sales of the last ${w} months × ${fmtG(piMean)} months`;
     }
     const cur = evaluateLevels(candAll, N, level);
+    // the rule for parts that rarely sell: skip them, and keep one usual order of the parts that sell in more months
+    const rule = { min_months: n >= RULE_MIN_DATA ? Number(s.min_months) || 0 : 0, usual_max_cost: Number(s.usual_max_cost) || 0 };
+    const usual = rule.min_months ? usualOrders(ST.lines, M.periods[n - 1]) : null;
+    const levels = new Float64Array(N), effect: RuleEffect[] = new Array(N).fill(null);
+    for (const row of res.plan!) {
+      const i = cand.part[row.cand], q = mIdx.get(inp.parts[i]);
+      const x = q === undefined ? { S: cand.S[row.cand], effect: null }
+        : ruleLevel(cand.S[row.cand], S.demand_months[q], usual?.get(inp.parts[i]) ?? 0, inp.unit_cost[i], inp.pack_size ? or0(inp.pack_size[i]) : 0, !!inp.critical?.[i], rule);
+      levels[i] = x.S; effect[i] = x.effect;
+    }
+    const nearest = evaluateLevels(candAll, N, i => levels[i]);
     // plan table
     const t: PlanT[] = [];
     for (const row of res.plan!) {
-      const j = row.cand, i = cand.part[j], c = cur[i], r = mIdx.get(inp.parts[i]);
+      const i = cand.part[row.cand], c = cur[i], r = mIdx.get(inp.parts[i]), lv = levels[i], fx = effect[i];
+      // a usual order can be more than the highest level of the model: the extra units stay on the shelf
+      const j = fx ? nearest[i] : row.cand, C = fx ? candAll : cand, over = lv - C.S[j];
       const mu = inp.mu[i];
       const grp = r === undefined ? null : S.pattern[r];
       // with a stock file, "now" is the real stock, not the nearest level that the model can choose
@@ -215,7 +229,7 @@ export class Engine {
       const curS = hasStock ? Math.max(level(i), 0) : candAll.S[c];
       const curFill = hasStock ? fillOneDay(oh, inp.mu[i], inp.sigma[i]) : candAll.fill[c];
       const curCost = hasStock ? candAll.h[c] * oh + 12 * Math.max(or0(inp.mu[i]), 0) * (1 - curFill) * candAll.s[c] + candAll.order[c] : candAll.cost[c];
-      const action = classify(cand.S[j], curS);
+      const action = classify(lv, curS);
       let drop = false;
       if (r !== undefined && n > 3) {
         let a = 0, b = 0;
@@ -225,15 +239,15 @@ export class Engine {
       }
       const pt: PlanT = {
         material: inp.parts[i], description: r === undefined ? null : S.description[r], group: grp,
-        group_name: grp ? GROUP_NAMES[grp] : null, action, current_level: curS, S: cand.S[j], mu, fill_rate: cand.fill[j],
-        reason: reason(action, mu, r === undefined ? 0 : S.demand_months[r], n, drop), OH: cand.OH[j], cost: cand.cost[j],
+        group_name: grp ? GROUP_NAMES[grp] : null, action, current_level: curS, S: lv, mu, fill_rate: C.fill[j],
+        reason: reason(action, mu, r === undefined ? 0 : S.demand_months[r], n, drop, fx), OH: C.OH[j] + over, cost: C.cost[j] + over * C.h[j],
         unit_cost: inp.unit_cost[i], dispose_qty: row.dispose_qty, writedown: row.writedown,
-        months_cover: mu > 0 ? cand.S[j] / mu : NaN, cur_fill: curFill, cur_OH: hasStock ? oh : candAll.OH[c], cur_cost: curCost,
+        months_cover: mu > 0 ? lv / mu : NaN, cur_fill: curFill, cur_OH: hasStock ? oh : candAll.OH[c], cur_cost: curCost,
         on_shelf: hasStock ? oh > 0 : curS > 0,
       };
       if (inp.on_hand) pt.on_hand = inp.on_hand[i];
       if (hasStock) {
-        pt.order_qty = Math.max(cand.S[j] - level(i), 0);
+        pt.order_qty = Math.max(lv - level(i), 0);
       }
       t.push(pt);
     }
@@ -242,7 +256,7 @@ export class Engine {
     if (!commit) return { headline: out.headline, actions: out.actions.map((a: any) => ({ action: a.action, parts: a.parts })), slack: res.slack, timing_ms: tm };
     Object.assign(ST, { S, fc, sigma, sel, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock, dead: null, pms: null });
     Object.assign(out, {
-      basis, has_stock: hasStock, lead: lead && { median: lead.median, usual: lead.usual, own: lead.own }, months: n, gap: res.gap, slack: res.slack, message: res.message,
+      basis, has_stock: hasStock, rule: { on: !!rule.min_months, skipped: effect.filter(e => e === 'rare').length, usual: effect.filter(e => e === 'usual').length }, lead: lead && { median: lead.median, usual: lead.usual, own: lead.own }, months: n, gap: res.gap, slack: res.slack, message: res.message,
       methods: sel ? split(['segment', 'method', 'alpha', 'parts', 'source'], sel.map(r => [r.segment, r.method, r.alpha, r.parts, r.source])) : null,
       next_period: perStr(M.periods[n - 1] + 1), timing_ms: tm,
     });
@@ -376,6 +390,17 @@ export class Engine {
   }
   openCsv(f: OpenFilter = {}): string { const d = this.supplyRes(); return d ? toCsv([...OPEN_COLS], openList(d, f).map(r => OPEN_COLS.map(k => r[k]))) : ''; }
   orderCsv(): string { const d = this.supplyRes(); return d ? toCsv([...ORDER_COLS], orderRows(d).map(r => ORDER_COLS.map(k => r[k]))) : ''; }
+  /** Second priority for the Order page: the plan stocks these parts, but the shelf is empty. The parts that sell most often are first. */
+  startList() {
+    const d = this.supplyRes(), S: Seg = this.st.S;
+    if (!d || !this.st.hasStock) return null;
+    const now = new Set(d.risk.map(r => r.material)), at = new Map(S.parts.map((p, i) => [p, i]));
+    const rows = (this.st.plan as PlanT[]).filter(r => (r.order_qty ?? 0) > 0 && !((r.on_hand ?? 0) > 0) && !now.has(r.material))
+      .map(r => { const i = at.get(r.material); return { r, months: i === undefined ? 0 : S.demand_months[i], cost: r.order_qty! * r.unit_cost }; })
+      .sort((a, b) => b.months - a.months || a.cost - b.cost || cmpStr(a.r.material, b.r.material));
+    return split(['material', 'description', 'months_with_sales', 'on_hand', 'order_qty', 'unit_cost', 'order_cost'],
+      rows.map(({ r, months, cost }) => [r.material, r.description ?? '', months, or0(r.on_hand ?? 0), r.order_qty, r.unit_cost, cost]));
+  }
   /** Parts that came in again in the last 12 months but do not move. */
   stopList(s: Record<string, any> = {}) { return this.deadRows(recentRows(this.deadRes(s))); }
 
