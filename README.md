@@ -66,6 +66,7 @@ cd engine
 npm install
 npm run build        # writes docs/engine.js and copies vendor/highs.wasm and vendor/xlsx.full.min.js
 npm run typecheck
+npm run supplycheck  # checks the orders, receipts and stock file reader on the demo files
 npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # prints the dead stock summary
 ```
 
@@ -87,6 +88,7 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/vehsales.ts` | Optional vehicle sales file (wholesale or releases): from sale to first service. |
 | `src/classes.ts` | Sales mix: Pareto curve, ABC-XYZ classes, margin check. |
 | `src/dataflags.ts` | Data check on the uploaded sales lines. |
+| `src/supply.ts` | Purchase orders, goods receipts and the stock month file as SAP exports them: finds the file type from the column names, skips total rows, and reports missing months and old open orders. |
 | `src/amounts.ts` | Finds exports where SRP and cost are per unit but the discount is per line (the TQA PRS export), and the pipeline then rebuilds the sale-line totals. Same rule in the Python reference. |
 | `src/pmsparts.ts` | Parts for the coming PMS visits (vehicles due × return rate × parts per check-up). |
 | `src/deadstock.ts` | Dead and slow stock: status per part, stock value, suggested action, vehicle models that leave the fleet. |

@@ -46,6 +46,8 @@ Budget, volume, N_max, O_max and κ are off by default.
 
 Stock data goes in a stock CSV, uploaded on the Load data page (the older notes call it **part_attributes.csv**). Its columns are `material, on_hand, on_order, lead_time, volume, critical, pack_size, salvage_value, unit_cost`. Every column is optional, and the tab has a template to download.
 
+The engine also reads three SAP exports (`engine/src/supply.ts`): purchase orders, goods receipts and the stock month file. The stock month file gives `on_hand` and `unit_cost` (MAP; a zero cost means "not known"). Open order lines that are 90 days old or less give `on_order`. Older open lines are reported, but they are not counted. Lead times from the receipts are not used in the plan yet.
+
 ### Known limits
 * Parts that never sold in the window are invisible until on-hand data arrives.
 * The inventory replay uses one α (0.3) for every method.

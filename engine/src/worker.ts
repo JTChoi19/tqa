@@ -3,6 +3,7 @@
 import loadHighs from 'highs';
 import { Engine, type RawTable } from './engine';
 import { parseCsv } from './util';
+import { splitTables } from './supply';
 import { readXlsx } from './xlsx_fast';
 
 declare const self: any;
@@ -60,6 +61,11 @@ async function readTables(files: { name: string; data: ArrayBuffer }[]): Promise
   return tables;
 }
 
+const isStockTemplate = (t?: RawTable) => {
+  const h = (t?.rows[0] ?? []).map(c => String(c ?? '').trim().toLowerCase());
+  return h.some(c => c === 'on_hand' || c === 'on hand' || c === 'stock' || c === 'qty on hand');
+};
+
 const api: Record<string, (...a: any[]) => any> = {
   async ping() { await ready; return { ok: true }; },
   async load_upload(files: { name: string; data: ArrayBuffer }[]) {
@@ -67,6 +73,25 @@ const api: Record<string, (...a: any[]) => any> = {
     progress('Cleaning the sales lines…');
     return engine!.loadTables(tables);
   },
+  async load_supply(files: { name: string; data: ArrayBuffer }[]) {
+    const tables = await readTables(files);
+    progress('Checking the orders, receipts and stock…');
+    // the stock file template is a CSV with other column names: it has its own reader
+    const supply = new Set(splitTables(tables).supply.map(t => t.file));
+    const tpl = files.filter(f => /\.csv$/i.test(f.name) && !supply.has(f.name) && isStockTemplate(tables.find(t => t.file === f.name)));
+    if (!tpl.length) return engine!.loadSupply(tables);
+    const r: any = supply.size ? engine!.loadSupply(tables.filter(t => !tpl.some(f => f.name === t.file))) : { source: 'template' };
+    if (r.error) return r;
+    const s: any = engine!.loadStock(new TextDecoder().decode(tpl[tpl.length - 1].data));
+    return s.error ? s : { ...r, supply: s.supply, stock: s };
+  },
+  async load_demo_supply() {
+    const names = ['demo_orders.csv', 'demo_receipts.csv', 'demo_stock_month.csv'];
+    const r: any = engine!.loadSupply(await Promise.all(names.map(async n => ({ file: n, sheet: '', rows: parseCsv(await getText('data/' + n)) }))), true);
+    if (!r.error) r.source = 'demo';
+    return r;
+  },
+  clear_supply() { return engine!.clearSupply(); },
   async load_vehicles(files: { name: string; data: ArrayBuffer }[]) { return engine!.loadVehicles(await readTables(files)); },
   async load_demo_vehicles() {
     return engine!.loadVehicles([{ file: 'demo_vehicle_sales.csv', sheet: '', rows: parseCsv(await getText('data/demo_vehicle_sales.csv')) }], true);
@@ -77,7 +102,7 @@ const api: Record<string, (...a: any[]) => any> = {
   forecast_csv(snap: any, holdout: number) { return engine!.forecastCsv(snap, holdout); },
   async load_demo() {
     const text = await getText('data/demo_sales.csv');
-    const r: any = engine!.loadTables([{ file: 'demo_sales.csv', sheet: '', rows: parseCsv(text) }]);
+    const r: any = engine!.loadTables([{ file: 'demo_sales.csv', sheet: '', rows: parseCsv(text) }], true);
     if (!r.error) r.source = 'demo';
     return r;
   },

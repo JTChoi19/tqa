@@ -14,6 +14,7 @@ import { salesMix, mixList, MIX_COLS, type MixResult } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
 import { pmsParts, PMS_COLS } from './pmsparts';
+import { joinSupply, plannerStock, readSupply, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
@@ -35,16 +36,48 @@ export class Engine {
 
   get loaded() { return !!this.st.monthly; }
 
-  loadTables(tables: RawTable[]) {
+  loadTables(tables: RawTable[], demo = false) {
+    // orders, receipts and stock files have part numbers and quantities too: do not count them as sales
+    const sp = splitTables(tables);
+    if (sp.supply.length && !sp.sales.length) return this.loadSupply(sp.supply);
+    if (this.supplyDemo !== demo) this.clearSupply(); // fake and real files do not mix
+    tables = sp.sales;
     let d;
     try { d = buildFromTables(tables); } catch (e: any) { return { error: String(e.message || e) }; }
     const caps = d.capabilities;
     const phi = caps.has_customer ? partPhi(d.lines, d.monthly) : new Float64Array(d.monthly.parts.length);
     this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null, ret: null, veh: this.st.vehDemo ? null : this.st.veh ?? null };
+    if (sp.supply.length || this.supplyFiles.size) {
+      const r = this.loadSupply(sp.supply);
+      return { caps, audit: d.audit, source: 'upload', supply: r.supply, stock: r.stock };
+    }
     return { caps, audit: d.audit, source: 'upload' };
   }
 
+  /** Purchase orders, goods receipts and the stock month file. They stay loaded when new sales files come in. */
+  supplyFiles: SupplyFiles = new Map();
+  supply: Supply | null = null;
+  supplyDemo = false;
+  loadSupply(tables: RawTable[], demo = false) {
+    const known = new Set(splitTables(tables).supply.map(t => t.file));
+    if (tables.length && !known.size) return { error: 'These files are not purchase orders, goods receipts or a stock month file. Check the column names.' };
+    if (this.supplyDemo !== demo) this.clearSupply();
+    this.supplyDemo = demo;
+    const files = readSupply(tables, this.supplyFiles);
+    this.supplyFiles = files;
+    this.supply = joinSupply(files);
+    const t = plannerStock(this.supply);
+    if (t) this.st.stock = t as Stock;
+    return { source: 'supply', ignored: [...new Set(tables.map(t => t.file))].filter(f => !known.has(f)), supply: supplyReport(files, this.supply), stock: t && this.st.monthly ? this.stockInfo() : null };
+  }
+  clearSupply() {
+    this.st.stock = null; // also a stock file from the template
+    this.supplyFiles = new Map(); this.supply = null; this.supplyDemo = false;
+    return { ok: true };
+  }
+
   loadStock(text: string) {
+    if (!this.loaded) return { error: 'Load the sales files first. Then load the stock file.' };
     if (!text || !text.trim()) { this.st.stock = null; return { rows: 0 }; }
     const rows = parseCsv(text, false).map(r => r.map(c => (c == null || PANDAS_NA.has(c) ? null : c)));
     if (!rows.length) { this.st.stock = null; return { rows: 0 }; }
@@ -65,9 +98,17 @@ export class Engine {
       }
     }
     this.st.stock = { parts, cols } as Stock;
-    const known = new Set(this.st.monthly.parts as string[]);
+    // the newest stock file is used: this one replaces a stock month file
+    if (this.supply?.stock) {
+      for (const [f, d] of this.supplyFiles) if (d.stock) this.supplyFiles.delete(f);
+      this.supply = joinSupply(this.supplyFiles);
+    }
+    return { ...this.stockInfo(), supply: this.supplyFiles.size ? supplyReport(this.supplyFiles, this.supply!) : null, columns: head.filter((_, i) => i !== mi) };
+  }
+  private stockInfo() {
+    const { parts, cols } = this.st.stock as Stock, known = new Set(this.st.monthly.parts as string[]);
     const matched = parts.filter(p => known.has(p)).length;
-    return { rows: parts.length, matched, unmatched: parts.length - matched, columns: head.filter((_, i) => i !== mi) };
+    return { rows: parts.length, matched, unmatched: parts.length - matched, columns: Object.keys(cols) };
   }
 
   /** Make the plan. With commit = false (what-if), the forecasts of the last plan are used again and the session is not changed. */
