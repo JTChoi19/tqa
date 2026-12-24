@@ -9,12 +9,12 @@ import { partPhi } from './fleet';
 import { retention, retList, RET_COLS, type RetResult } from './retention';
 import { snapshotOf, holdoutSnapshot, checkForecast, CHECK_COLS, type Snapshot } from './forecastcheck';
 import { readVehicleSales, saleToService } from './vehsales';
-import { deadStock, deadSummary, deadList, DEAD_CSV_COLS, type DeadResult } from './deadstock';
+import { deadStock, deadSummary, deadList, countRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
 import { salesMix, mixList, MIX_COLS, type MixResult } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
 import { pmsParts, PMS_COLS } from './pmsparts';
-import { joinSupply, plannerStock, readSupply, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
+import { joinSupply, partFacts, plannerStock, readSupply, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
@@ -66,13 +66,14 @@ export class Engine {
     const files = readSupply(tables, this.supplyFiles);
     this.supplyFiles = files;
     this.supply = joinSupply(files);
+    this.st.dead = null;
     const t = plannerStock(this.supply);
     if (t) this.st.stock = t as Stock;
     return { source: 'supply', ignored: [...new Set(tables.map(t => t.file))].filter(f => !known.has(f)), supply: supplyReport(files, this.supply), stock: t && this.st.monthly ? this.stockInfo() : null };
   }
   clearSupply() {
     this.st.stock = null; // also a stock file from the template
-    this.supplyFiles = new Map(); this.supply = null; this.supplyDemo = false;
+    this.supplyFiles = new Map(); this.supply = null; this.st.dead = null; this.supplyDemo = false;
     return { ok: true };
   }
 
@@ -281,7 +282,7 @@ export class Engine {
   private deadRes(s: Record<string, any> = {}): DeadResult {
     const ST = this.st, key = JSON.stringify(s);
     if (!ST.dead || ST.deadKey !== key) {
-      ST.dead = deadStock(ST.monthly, ST.S, ST.lines ?? null, ST.stock, ST.plan ?? null, !!ST.caps.has_vehicle, s);
+      ST.dead = deadStock(ST.monthly, ST.S, ST.lines ?? null, ST.stock, ST.plan ?? null, !!ST.caps.has_vehicle, s, this.supply ? partFacts(this.supply) : null);
       ST.deadKey = key;
     }
     return ST.dead;
@@ -294,7 +295,7 @@ export class Engine {
     return out;
   }
 
-  deadParts(f: { status?: string; group?: string; q?: string; way?: string } = {}, s: Record<string, any> = {}) {
+  deadParts(f: DeadFilter = {}, s: Record<string, any> = {}) {
     const l = deadList(this.deadRes(s), f);
     return { total: l.total, rows: this.deadRows(l.rows.slice(0, 300)) };
   }
@@ -303,8 +304,15 @@ export class Engine {
     return split(DEAD_CSV_COLS.map(c => c[0]), rows.map(r => DEAD_CSV_COLS.map(([, k]) => r[k])));
   }
 
-  deadCsv(f: { status?: string; group?: string; q?: string; way?: string } = {}, s: Record<string, any> = {}): string {
+  deadCsv(f: DeadFilter = {}, s: Record<string, any> = {}): string {
     return toCsv(DEAD_CSV_COLS.map(c => c[0]), deadList(this.deadRes(s), f).rows.map(r => DEAD_CSV_COLS.map(([, k]) => (r as any)[k])));
+  }
+
+  /** The count sheet: what SAP says is on the shelf, with empty columns to write the count. */
+  countCsv(s: Record<string, any> = {}): string {
+    const head = ['no', 'material', 'description', 'material_group', 'on_hand_in_sap', 'unit_cost', 'stock_value', 'last_sale_month', 'last_receipt_month',
+      'shelf_location', 'units_counted', 'condition', 'counted_by', 'notes'];
+    return toCsv(head, countRows(this.deadRes(s)).map((r, i) => [i + 1, r.material, r.description, r.group, r.on_hand, r.unit_cost, r.value, r.last_sale, r.last_receipt, '', '', '', '', '']));
   }
 
   // ---- customer retention (PMS returns) ----

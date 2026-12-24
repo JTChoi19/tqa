@@ -209,6 +209,27 @@ export function plannerStock(s: Supply): { parts: string[]; cols: Record<string,
   return { parts, cols };
 }
 
+/** What the files say about each part, for the dead stock page: name, group and receipts. Periods are year * 12 + month - 1. */
+export interface PartFacts {
+  description: Map<string, string>; group: Map<string, string>;
+  receipts: { first: number; last: number; last_of: Map<string, number>; units_12m: Map<string, number> } | null;
+}
+export function partFacts(s: Supply): PartFacts {
+  const description = new Map<string, string>(), group = new Map<string, string>();
+  s.stock?.parts.forEach((p, i) => { description.set(p, s.stock!.description[i]); group.set(p, s.stock!.group[i]); });
+  const r = s.receipts;
+  if (!r || !r.n) return { description, group, receipts: null };
+  let first = Infinity, last = -Infinity;
+  for (const d of r.day) { const p = perOfDay(d); if (p < first) first = p; if (p > last) last = p; }
+  const last_of = new Map<string, number>(), units_12m = new Map<string, number>();
+  for (let i = 0; i < r.n; i++) {
+    const p = perOfDay(r.day[i]), m = r.material[i];
+    if (r.qty[i] > 0 && !(p <= (last_of.get(m) ?? -1))) last_of.set(m, p);
+    if (last - p < 12) units_12m.set(m, (units_12m.get(m) ?? 0) + r.qty[i]);
+  }
+  return { description, group, receipts: { first, last, last_of, units_12m } };
+}
+
 // ---------------------------------------------------------------- checks
 /** Sheets named after a month that have no lines, and months between the first and last usual month that have no lines. */
 function gaps(kind: 'orders' | 'receipts', files: FileData[], day: Int32Array): number[] {

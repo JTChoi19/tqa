@@ -78,4 +78,31 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.ok((new Engine(highs).loadStock('material,on_hand\nA,1') as any).error);
   for (const g of (e.run({}) as any).rules) { const m = g.rule.match(/about ([\d.]+) months/); assert.ok(!m || +m[1] <= 12, g.rule); }
 }
+// dead stock: age by the last receipt, recent purchases that did not sell, and the count sheet
+{
+  const e = new Engine(highs), S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date'], rows: string[][] = [];
+  for (let m = 0; m < 24; m++) {
+    const d = `${2024 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-10`;
+    rows.push(['LIVE', '5', '50', '70', 'General', d]); if (m < 6) rows.push(['OLD', '1', '100', '150', 'General', d]);
+  }
+  e.loadTables([T('s.csv', '', S, ...rows)]);
+  const g = (day: string, mat: string, q: string, mv = '101') => [day, mat, q, 'D' + day + mat, '10', 'P', '1', mv];
+  const H = [...ST, 'Matl Group'], st = (m: string, oh: string, c: string) => [m, m + ' name', oh, 'J', '0', c, 'GEN'];
+  e.loadSupply([T('st.xlsx', 'S', H, st('LIVE', '3', '10'), st('OLD', '4', '100'), st('NEVER', '1', '900'), st('FRESH', '5', '20')),
+    T('gr.xlsx', '', GR, g('2024-01-05', 'LIVE', '5'), g('2024-05-05', 'OLD', '6'), g('2025-10-05', 'FRESH', '9'), g('2025-11-05', 'FRESH', '6', '102'), g('2025-12-20', 'LIVE', '5'))]);
+  assert.ok(!(e.run({}) as any).error);
+  const d: any = e.dead({}), all = e.deadParts({}), row = (p: string) => { const r = all.rows.data.find(x => x[0] === p)!; return Object.fromEntries(all.rows.columns.map((c, i) => [c, r[i]])) as any; };
+  assert.deepEqual(d.receipts, { first: '2024-01', last: '2025-12' });
+  assert.deepEqual(d.by_receipt.map((b: any) => b.parts), [1, 0, 1, 0, 1]); // FRESH (2 months), OLD (19), NEVER
+  assert.deepEqual([row('OLD').last_receipt_month, row('OLD').months_since_last_receipt, row('NEVER').last_receipt_month], ['2024-05', 19, '']);
+  assert.deepEqual([row('FRESH').units_received_last_12_months, row('FRESH').unsold_units_received_last_12_months, row('FRESH').value_of_unsold_units_received], [3, 3, 60]);
+  assert.match(row('FRESH').suggested_action, /^Return/); assert.match(row('NEVER').suggested_action, /^Scrap/);
+  assert.deepEqual([row('NEVER').description, row('NEVER').material_group], ['NEVER name', 'General']);
+  assert.deepEqual(d.recent, { parts: 1, units: 3, value: 60 });
+  assert.deepEqual([e.deadParts({ receipt: 'Recent' }).total, e.deadParts({ receipt: 'None' }).total], [1, 1]);
+  assert.deepEqual(e.countCsv({}).trim().split('\n').slice(1).map(l => l.split(',')[1]), ['NEVER', 'OLD', 'FRESH']);
+  assert.equal(e.countCsv({ count_parts: 1 }).trim().split('\n').length, 2);
+  e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'FRESH', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
+  e.clearSupply(); assert.equal((e.dead({}) as any).receipts, null);
+}
 console.log('supply checks passed.', JSON.stringify(r.supply.open), r.supply.notes.length, 'notes');
