@@ -40,7 +40,7 @@ for (const bad of ['', 'x', '2026-02-30', null]) assert.ok(Number.isNaN(parseDay
   const total = [null, null, '7', null, '70', null, null, null];
   const { s, r } = read(T('GR 2025.xlsx', 'JUN', GR, a, total), T('GR 2025.xlsx', 'JUL'), T('GR 2025.xlsx', 'AUG', GR, b, c), T('GR 2025.xlsx', 'SEP', GR, b, c), T('GR 2025.xlsx', 'DEC'));
   assert.deepEqual([...s.receipts!.qty], [5, -2]); assert.deepEqual(r.files[0].missing_months, ['2025-07', '2025-12']);
-  assert.ok(has(r, '1 total rows')); assert.ok(has(r, 'the same as in GR 2025.xlsx, sheet AUG')); assert.ok(has(r, 'not receipts or returns'));
+  assert.ok(has(r, '1 total row was')); assert.ok(has(r, 'the same as in GR 2025.xlsx, sheet AUG')); assert.ok(has(r, 'not receipts or returns'));
 }
 // one late line from an earlier year is not a gap
 {
