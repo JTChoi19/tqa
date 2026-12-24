@@ -58,7 +58,7 @@ The engine also reads three SAP exports (`engine/src/supply.ts`): purchase order
 
 ### Rule for parts that rarely sell (2026-12-24)
 The service target counts units, so a few parts with many units can meet it while many other parts get no stock. After the solver, `engine/src/stockrule.ts` changes the levels:
-* A part that sold in fewer than `min_months` (3) months gets no stock.
+* A part that sold in fewer than `min_months` (3) months gets no stock, unless it has `min_requests` (6) sale lines or more. Without this exception, a new part that sells every day (for example a new engine oil) had no stock for its first months.
 * Another part gets one usual order or more (the 75th percentile of its sale line quantities), if that order costs `usual_max_cost` (₱10,000) or less.
 * Critical parts keep the level of the solver. The rule is off when the data has fewer than 12 months, or when `min_months` is 0 (the engine default, which the parity test uses).
 
