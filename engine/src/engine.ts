@@ -15,7 +15,7 @@ import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, receivedIn,
 import { oldStock } from './oldstock';
 import { RULE_MIN_DATA, ruleLevel, usualOrders, type RuleEffect } from './stockrule';
 import { openList, OPEN_COLS, ORDER_COLS, jobParts, orderRows, supplyPage, supplySummary, type OpenFilter } from './supplypage';
-import { canServe, demand, levels as levelsOf, requestCandidates, unitForecast, type Demand } from './requests';
+import { canServe, demand, isBodyRepair, levels as levelsOf, requestCandidates, unitForecast, type Demand } from './requests';
 import { cmpStr, csvCell, fmtG, median, parseCsv, parsePeriod, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
@@ -185,7 +185,7 @@ export class Engine {
     lap('candidates');
     // with request_value, the goal of the MILP is the requests that the stock serves (requests.ts), below. Without it, the goal is the lowest yearly cost
     const reqValue = Number(s.request_value) || 0;
-    const dem: Demand | null = reqValue > 0 ? (!commit && ST.demand) || demand(ST.lines, M, (ST.audit?.missing_months ?? []).map(parsePeriod)) : null;
+    const dem: Demand | null = reqValue > 0 ? (!commit && ST.demand) || demand(ST.lines, M, this.missing()) : null;
     let res: SolveResult = dem ? { ok: true, message: '', status: 7, plan: [], gap: 0, slack: 0 } : solve(this.highs, inp, p, cand);
     lap('solver');
     if (!res.ok) return { error: `The optimiser found no plan: ${res.message}` };
@@ -289,6 +289,9 @@ export class Engine {
     return out;
   }
 
+  /** The months with no sales data. */
+  private missing(): number[] { return (this.st.audit?.missing_months ?? []).map(parsePeriod); }
+
   /** What-if: the plan with other settings. Each variant is merged into the base settings. The session plan does not change. */
   whatIf(base: Record<string, any>, variants: Record<string, any>[]) {
     if (!this.st.plan) return { error: 'Make a plan first.' };
@@ -325,7 +328,7 @@ export class Engine {
       material,
       x: M.periods.map(perStr), y: i < 0 ? [] : Array.from(M.X.subarray(i * M.T, (i + 1) * M.T)),
       fx: [...M.periods, M.periods[M.T - 1] + 1].map(perStr),
-      fy: i < 0 ? [] : this.st.demand ? unitForecast(this.st.lines, M, i).map(v => Math.round(v * 100) / 100) : Array.from(fc.F.subarray(i * fc.W, (i + 1) * fc.W), v => Math.round(v * 100) / 100),
+      fy: i < 0 ? [] : this.st.demand ? unitForecast(this.st.lines, M, i, this.missing()).map(v => Math.round(v * 100) / 100) : Array.from(fc.F.subarray(i * fc.W, (i + 1) * fc.W), v => Math.round(v * 100) / 100),
       desc: String((i < 0 ? null : S.description[i]) ?? (k < 0 ? '' : stock!.description[k])), on_hand: k < 0 ? null : stock!.on_hand[k], group: i < 0 ? '' : GROUP_NAMES[S.pattern[i]] ?? '',
       method: i < 0 ? '' : this.st.demand ? 'Average of the last 12 months, recent months count more' : String(fc.used[i]),
       rec: r ? Object.fromEntries(keys.map(k => [k, clean((r as any)[k])])) : null,
@@ -429,7 +432,8 @@ export class Engine {
     if (!d || !this.st.hasStock) return null;
     const now = new Set(d.risk.map(r => r.material)), at = new Map(S.parts.map((p, i) => [p, i]));
     const l: Lines = this.st.lines, M: Monthly = this.st.monthly, asked = new Map<string, number>();
-    for (let i = 0; i < l.n; i++) if (l.qty[i] > 0 && l.period[i] > M.periods[M.T - 1] - 12) asked.set(l.material[i], (asked.get(l.material[i]) ?? 0) + 1);
+    // the plan keeps no stock for body repair jobs, so they do not count here
+    for (let i = 0; i < l.n; i++) if (l.qty[i] > 0 && l.period[i] > M.periods[M.T - 1] - 12 && !isBodyRepair(l, i)) asked.set(l.material[i], (asked.get(l.material[i]) ?? 0) + 1);
     const rows = (this.st.plan as PlanT[]).filter(r => (r.order_qty ?? 0) > 0 && !((r.on_hand ?? 0) > 0) && !now.has(r.material))
       .map(r => { const i = at.get(r.material); return { r, months: i === undefined ? 0 : S.demand_months[i], asked: asked.get(r.material) ?? 0, cost: r.order_qty! * r.unit_cost }; })
       .sort((a, b) => (b.asked / b.cost || 0) - (a.asked / a.cost || 0) || b.months - a.months || cmpStr(a.r.material, b.r.material));

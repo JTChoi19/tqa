@@ -15,6 +15,10 @@ const NEW_MIN = 3;
 const SIZE_Q = [0.1, 0.3, 0.5, 0.7, 0.9];
 const TAIL = 0.999, MAX_LEVEL = 1e6;
 
+/** SAP order type of body repair jobs. The customer waits for these jobs, so there is time to order the parts. The plan keeps no stock for them. */
+export const BODY_REPAIR = 'Z201';
+export const isBodyRepair = (l: Lines, i: number) => String(l.order_type[i] ?? '').trim().toUpperCase() === BODY_REPAIR;
+
 export interface Demand {
   /** Requests a month, the uncertainty (variance) of that number, and units a month. */
   rate: Float64Array; rate_var: Float64Array; units: Float64Array;
@@ -37,23 +41,31 @@ function start(x: (k: number) => number, r: (k: number) => number, t: number): n
   return lo;
 }
 
-export function demand(l: Lines, M: Monthly, missing: number[] = []): Demand {
-  const N = M.parts.length, T = M.T, R = new Float64Array(N * T), at = new Map(M.parts.map((p, i) => [p, i]));
+/** Requests (R) and net units (X) of each part in each month, and the quantity of each request, without the body repair jobs. */
+function counts(l: Lines, M: Monthly, missing: number[]): { R: Float64Array; X: Float64Array; q: number[][] } {
+  const N = M.parts.length, T = M.T, R = new Float64Array(N * T), X = new Float64Array(N * T), at = new Map(M.parts.map((p, i) => [p, i]));
   const q: number[][] = Array.from({ length: N }, () => []);
   for (let i = 0; i < l.n; i++) {
     const t = l.period[i] - M.periods[0], k = at.get(l.material[i]);
-    if (!(l.qty[i] > 0) || t < 0 || t >= T || k === undefined) continue;
-    R[k * T + t]++; q[k].push(l.qty[i]);
+    if (t < 0 || t >= T || k === undefined || isBodyRepair(l, i)) continue;
+    X[k * T + t] += l.qty[i];
+    if (l.qty[i] > 0) { R[k * T + t]++; q[k].push(l.qty[i]); }
   }
+  for (let i = 0; i < X.length; i++) if (X[i] < 0) X[i] = 0;
   // a month with no sales data: the average of the months before and after
   for (const p of missing) {
     const t = p - M.periods[0], near = [t - 1, t + 1].filter(j => j >= 0 && j < T && !missing.includes(M.periods[j]));
-    if (t >= 0 && t < T && near.length) for (let i = 0; i < N; i++) R[i * T + t] = near.reduce((a, j) => a + R[i * T + j], 0) / near.length;
+    if (t >= 0 && t < T && near.length) for (const A of [R, X]) for (let i = 0; i < N; i++) A[i * T + t] = near.reduce((a, j) => a + A[i * T + j], 0) / near.length;
   }
+  return { R, X, q };
+}
+
+export function demand(l: Lines, M: Monthly, missing: number[] = []): Demand {
+  const N = M.parts.length, T = M.T, { R, X, q } = counts(l, M, missing);
   const S = SIZE_Q.length, d: Demand = { rate: new Float64Array(N), rate_var: new Float64Array(N), units: new Float64Array(N), spread: new Float64Array(N), sizes: new Float64Array(N * S).fill(1) };
-  const sg = residualSigma(M, { F: fitted(M.X, N, T, 'MA12'), W: T + 1, next: d.units, used: [] }, T >= 8 ? 3 : 1);
+  const sg = residualSigma({ ...M, X }, { F: fitted(X, N, T, 'MA12'), W: T + 1, next: d.units, used: [] }, T >= 8 ? 3 : 1);
   for (let i = 0; i < N; i++) {
-    const x = (k: number) => M.X[i * T + k], r = (k: number) => R[i * T + k], from = start(x, r, T);
+    const x = (k: number) => X[i * T + k], r = (k: number) => R[i * T + k], from = start(x, r, T);
     const a = recent(r, T, from), u = recent(x, T, from);
     d.rate[i] = a.sum / a.weight; d.rate_var[i] = a.sum / a.weight ** 2; d.units[i] = u.sum / u.weight;
     d.spread[i] = Number.isNaN(sg[i]) ? 0 : sg[i] ** 2;
@@ -64,12 +76,11 @@ export function demand(l: Lines, M: Monthly, missing: number[] = []): Demand {
 }
 
 /** Expected units in each month, from the months before it (one more value than the months). For the chart of one part. */
-export function unitForecast(l: Lines, M: Monthly, i: number): number[] {
-  const T = M.T, r = new Float64Array(T);
-  for (let j = 0; j < l.n; j++) if (l.material[j] === M.parts[i] && l.qty[j] > 0) { const t = l.period[j] - M.periods[0]; if (t >= 0 && t < T) r[t]++; }
+export function unitForecast(l: Lines, M: Monthly, i: number, missing: number[] = []): number[] {
+  const T = M.T, { R: r, X } = counts(l, { ...M, parts: [M.parts[i]] }, missing);
   return Array.from({ length: T + 1 }, (_, t) => {
     if (!t) return 0;
-    const x = (k: number) => M.X[i * T + k], u = recent(x, t, start(x, k => r[k], t));
+    const x = (k: number) => X[k], u = recent(x, t, start(x, k => r[k], t));
     return u.sum / u.weight;
   });
 }
