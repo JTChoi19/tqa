@@ -7,6 +7,7 @@ import { build as buildRec, classify, reason, GROUP_NAMES, type PlanT } from './
 import { compare } from './simulation';
 import { partPhi } from './fleet';
 import { deadStock, deadSummary, deadList, clearRows, recentRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
+import { clearGroup, soldLater } from './cleargroups';
 import { salesMix } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
@@ -335,8 +336,14 @@ export class Engine {
     return out;
   }
 
-  /** Every part to decide on, for the Clear page. */
-  clearList(s: Record<string, any> = {}) { return this.deadRows(clearRows(this.deadRes(s))); }
+  /** Every part to decide on, with its group, for the Clear page. */
+  clearList(s: Record<string, any> = {}) {
+    const rows = clearRows(this.deadRes(s)), t = this.deadRows(rows);
+    return { columns: [...t.columns, 'clear_group'], data: t.data.map((r, i) => [...r, clearGroup(rows[i])]) };
+  }
+
+  /** How many parts like the ones in each group sold later. Empty when the files cannot show it. */
+  soldLater() { return this.supply ? soldLater(this.st.monthly, this.supply.stock, this.supply.receipts) : []; }
 
   deadParts(f: DeadFilter = {}, s: Record<string, any> = {}) {
     const l = deadList(this.deadRes(s), f);
