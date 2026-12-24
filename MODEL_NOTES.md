@@ -33,7 +33,7 @@ The website uses only R, L, r, r_s, ω, the critical floor, the salvage value an
 
 | Input | Default |
 |---|---|
-| Review period R | 1 day on the website (setting: days between two stock checks). It was one week |
+| Review period R | 7 days on the website (setting: days between two stock checks). Set it to the real time between two stock files: when the plan expects more checks than there are, many parts run out |
 | Lead time L | 1 month, used only when no orders and receipts are loaded |
 | Capital cost r | 12% |
 | Storage r_s | 5% |

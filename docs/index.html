@@ -382,7 +382,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <div class="grid three">
     <label>The most stock value to keep, to serve one more request each month (₱)<input type="number" id="m_request_value" value="20000" step="1000" min="1000" max="1000000"></label>
     <label>Limit: stock value that does not move (%, TMP: 20)<input type="number" id="n_limit" value="20" step="1" min="1" max="100"></label>
-    <label>Days between two stock checks (1 = every day)<input type="number" id="n_review_days" value="1" min="1" max="90"></label>
+    <label>Days between two stock checks (1 = every day, 7 = every week)<input type="number" id="n_review_days" value="7" min="1" max="90"></label>
     <label>Parts to count each day<input type="number" id="n_per_day" value="25" min="5" max="200"></label>
   </div>
   <div class="row" style="margin-top:20px"><button type="button" class="btn" id="apply">Apply settings</button><button type="button" class="btn sec" id="reset">Use default values</button><span class="note" id="setNote" role="status"></span></div>
