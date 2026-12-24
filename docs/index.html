@@ -1260,7 +1260,7 @@ function boot(){
 }
 const auditHtml=a=>`<p>${int(a.raw_lines)} lines read. ${int(a.cancelled_lines_removed)} cancelled lines removed. ${int(a.clean_lines)} clean lines. ${int(a.parts)} parts. ${a.months.length} months (${esc(a.months[0])} to ${esc(a.months.at(-1))}).</p>`+
   ((a.duplicate_sheets_removed||[]).length?`<p>Repeated sheets removed: ${esc(a.duplicate_sheets_removed.join('; '))}.</p>`:'')+
-  ((a.missing_months||[]).length?`<p>Months with no data, filled from the months before and after: ${esc(a.missing_months.join(', '))}.</p>`:'')+
+  ((a.missing_months||[]).length?`<p>Months with no data: ${esc(a.missing_months.join(', '))}. The Data check shows how the planner filled them.</p>`:'')+
   (a.read_log?`<p>${a.read_log.map(esc).join('<br>')}</p>`:'');
 
 /* ----------- events ----------- */
