@@ -262,6 +262,19 @@ export function partFacts(s: Supply): PartFacts {
   return { description, group, receipts: { first, last, last_of, units_12m } };
 }
 
+/** Units received for each part in one month, or null when that month has no receipts or only a few (less than half of a usual month). */
+export function receivedIn(s: Supply, period: number): Map<string, number> | null {
+  const r = s.receipts;
+  if (!r) return null;
+  const lines = new Map<number, number>(), units = new Map<string, number>();
+  for (let i = 0; i < r.n; i++) {
+    const p = perOfDay(r.day[i]);
+    lines.set(p, (lines.get(p) ?? 0) + 1);
+    if (p === period) units.set(r.material[i], (units.get(r.material[i]) ?? 0) + r.qty[i]);
+  }
+  return (lines.get(period) ?? 0) >= median([...lines.values()]) / 2 ? units : null;
+}
+
 // ---------------------------------------------------------------- checks
 /** Sheets named after a month that have no lines, and months between the first and last usual month that have no lines. */
 function gaps(kind: 'orders' | 'receipts', files: FileData[], day: Int32Array): number[] {

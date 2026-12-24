@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import loadHighs from 'highs';
 import { Engine, type RawTable } from '../src/engine';
 import { dayStr, joinSupply, leadTimes, parseDay, plannerStock, readSupply, splitTables, supplyReport } from '../src/supply';
-import { parseCsv } from '../src/util';
+import { parseCsv, perStr } from '../src/util';
 
 const demo = (f: string): RawTable => ({ file: f, sheet: '', rows: parseCsv(readFileSync(new URL('../../demo/' + f, import.meta.url), 'utf8')) });
 const PO = ['Vendor/supplying plant', 'Document Date', 'Purchasing Document', 'Material', 'Order Quantity', 'Net price', 'Deletion Indicator', 'Price Unit', 'Still to be delivered (qty)', 'Purchasing Doc. Type'];
@@ -121,6 +121,19 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.equal(e.countCsv({ count_parts: 1 }).trim().split('\n').length, 2);
   e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'FRESH', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
   e.clearSupply(); assert.equal((e.dead({}) as any).receipts, null);
+}
+// a month without sales data: the units received are used, and the average comes back when the receipts are removed
+{
+  const h = sales.rows[0].indexOf('Invoice Creation Date'), cut: RawTable = { ...sales, rows: sales.rows.filter((r, i) => !i || !String(r[h]).startsWith('2024-09')) };
+  const col = (e: any) => { const M = e.st.monthly, t = M.periods.findIndex((p: number) => perStr(p) === '2024-09'); return M.parts.map((_: string, i: number) => M.X[i * M.T + t]); };
+  const e: any = new Engine(highs); e.loadTables([cut]); assert.deepEqual(e.st.audit.missing_months, ['2024-09']);
+  const avg = col(e), before = plan(e), detail = () => e.flags({}).flags.find((f: any) => f.key === 'missing').detail;
+  assert.ok(detail().includes('average'));
+  e.loadSupply([sup[1]]);
+  const units = new Map<string, number>(), R = joinSupply(readSupply([sup[1]])).receipts!;
+  for (let i = 0; i < R.n; i++) if (dayStr(R.day[i]).startsWith('2024-09')) units.set(R.material[i], (units.get(R.material[i]) ?? 0) + R.qty[i]);
+  assert.deepEqual(col(e), e.st.monthly.parts.map((p: string) => units.get(p) ?? 0)); assert.ok(detail().includes('received'));
+  e.clearSupply(); assert.deepEqual(col(e), avg); assert.equal(plan(e), before);
 }
 // supply page: out of stock, late and old lines
 {

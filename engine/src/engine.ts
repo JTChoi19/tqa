@@ -14,7 +14,7 @@ import { salesMix, mixList, MIX_COLS, type MixResult } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
 import { pmsParts, PMS_COLS } from './pmsparts';
-import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, DAYS_PER_MONTH, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
+import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, receivedIn, DAYS_PER_MONTH, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
 import { openList, OPEN_COLS, RISK_COLS, supplyPage, supplySummary, type OpenFilter } from './supplypage';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
@@ -70,6 +70,7 @@ export class Engine {
     this.supplyFiles = files;
     this.supply = joinSupply(files);
     this.lead = leadTimes(this.supply);
+    this.fillGaps();
     this.st.dead = null;
     const t = plannerStock(this.supply);
     if (t) this.st.stock = t as Stock;
@@ -78,7 +79,24 @@ export class Engine {
   clearSupply() {
     this.st.stock = null; // also a stock file from the template
     this.supplyFiles = new Map(); this.supply = null; this.lead = null; this.st.dead = null; this.supplyDemo = false;
+    this.fillGaps();
     return { ok: true };
+  }
+
+  /** A month without sales data gets the units received in that month. Without receipts it keeps the average of the months before and after. */
+  private fillGaps() {
+    const ST = this.st, M: Monthly | undefined = ST.monthly, months: string[] = ST.audit?.missing_months ?? [];
+    if (!M || !months.length) return;
+    const n = M.parts.length, T = M.T, cols = months.map(m => M.periods.findIndex(p => perStr(p) === m));
+    ST.average ??= cols.map(t => Float64Array.from({ length: n }, (_, i) => M.X[i * T + t]));
+    const from: string[] = [];
+    cols.forEach((t, k) => {
+      const got = this.supply && receivedIn(this.supply, M.periods[t]);
+      if (got) from.push(months[k]);
+      for (let i = 0; i < n; i++) M.X[i * T + t] = got ? Math.max(got.get(M.parts[i]) ?? 0, 0) : ST.average[k][i];
+    });
+    ST.audit.missing_months_from_receipts = from;
+    ST.mix = null;
   }
 
   loadStock(text: string) {

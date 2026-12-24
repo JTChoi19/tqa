@@ -16,8 +16,10 @@ export function dataFlags(l: Lines, am: Amounts, M: Monthly, audit: Record<strin
   if (dup.length) flags.push({ key: 'dup', level: 'check', title: 'Repeated sheets', count: dup.length,
     detail: `These sheets have the dates of another month that is already in the data, so the planner did not use them: ${dup.join('; ')}. Get the correct sheet from SAP.` });
   const miss: string[] = audit.missing_months ?? [];
+  const got: string[] = audit.missing_months_from_receipts ?? [], avg = miss.filter(m => !got.includes(m));
   if (miss.length) flags.push({ key: 'missing', level: 'check', title: 'Months with no data', count: miss.length,
-    detail: `${miss.join(', ')}. The planner filled these months with the average of the months before and after. Load the real sales for these months if you have them.` });
+    detail: `${[got.length ? `${got.join(', ')}: the planner used the units received from the supplier in that month.` : '',
+      avg.length ? `${avg.join(', ')}: the planner used the average of the months before and after.` : ''].filter(Boolean).join(' ')} Load the real sales for these months if you have them.` });
   const canc = audit.cancelled_lines_removed ?? 0;
   if (canc) flags.push({ key: 'cancel', level: 'info', title: 'Cancelled lines', count: canc,
     detail: `${canc.toLocaleString('en-US')} lines have the cancelled flag (X). The planner did not use them.` });
