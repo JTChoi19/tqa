@@ -2,7 +2,7 @@
 import { buildFromTables, type Caps, type Master, type Monthly, type RawTable, type Lines } from './pipeline';
 import { segment, summary, subsetMonthly, DEFAULT_METHOD_MAP, type Seg } from './segmentation';
 import { backtestMae, forecastByAssignment, forecastSelected, residualSigma, selectMethods, type Fc, type SelRow } from './forecasting';
-import { applyCap, buildCandidates, evaluateLevels, fillOneDay, makeParams, solve, type Inp, type Params } from './optimization';
+import { applyCap, buildCandidates, evaluateLevels, fillOneDay, makeParams, solve, type Inp, type Params, type SolveResult } from './optimization';
 import { build as buildRec, classify, reason, GROUP_NAMES, type PlanT } from './recommend';
 import { compare } from './simulation';
 import { partPhi } from './fleet';
@@ -15,7 +15,8 @@ import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, receivedIn,
 import { oldStock } from './oldstock';
 import { RULE_MIN_DATA, ruleLevel, usualOrders, type RuleEffect } from './stockrule';
 import { openList, OPEN_COLS, ORDER_COLS, orderRows, supplyPage, supplySummary, type OpenFilter } from './supplypage';
-import { cmpStr, csvCell, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
+import { canServe, demand, levels as levelsOf, requestCandidates, unitForecast, type Demand } from './requests';
+import { cmpStr, csvCell, fmtG, median, parseCsv, parsePeriod, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
 const or0 = (v: number) => (Number.isNaN(v) ? 0 : v);
@@ -181,7 +182,10 @@ export class Engine {
     const candAll = buildCandidates(inp, p);
     const cand = applyCap(candAll, inp, p);
     lap('candidates');
-    const res = solve(this.highs, inp, p, cand);
+    // with request_value, the goal of the MILP is the requests that the stock serves (requests.ts), below. Without it, the goal is the lowest yearly cost
+    const reqValue = Number(s.request_value) || 0;
+    const dem: Demand | null = reqValue > 0 ? (!commit && ST.demand) || demand(ST.lines, M, (ST.audit?.missing_months ?? []).map(parsePeriod)) : null;
+    let res: SolveResult = dem ? { ok: true, message: '', status: 7, plan: [], gap: 0, slack: 0 } : solve(this.highs, inp, p, cand);
     lap('solver');
     if (!res.ok) return { error: `The optimiser found no plan: ${res.message}` };
     const N = inp.parts.length;
@@ -207,7 +211,7 @@ export class Engine {
     }
     const cur = evaluateLevels(candAll, N, level);
     // the rule for parts that rarely sell: skip them, and keep one usual order of the parts that sell in more months
-    const rule = { min_months: n >= RULE_MIN_DATA ? Number(s.min_months) || 0 : 0, usual_max_cost: Number(s.usual_max_cost) || 0, min_requests: Number(s.min_requests) || 0 };
+    const rule = { min_months: !dem && n >= RULE_MIN_DATA ? Number(s.min_months) || 0 : 0, usual_max_cost: Number(s.usual_max_cost) || 0, min_requests: Number(s.min_requests) || 0 };
     const usual = rule.min_months ? usualOrders(ST.lines, M.periods[n - 1]) : null;
     const levels = new Float64Array(N), effect: RuleEffect[] = new Array(N).fill(null);
     for (const row of res.plan!) {
@@ -216,19 +220,38 @@ export class Engine {
         : ruleLevel(cand.S[row.cand], S.demand_months[q], u?.requests ?? 0, u?.usual ?? 0, inp.unit_cost[i], inp.pack_size ? or0(inp.pack_size[i]) : 0, !!inp.critical?.[i], rule);
       levels[i] = x.S; effect[i] = x.effect;
     }
+    const months = (i: number) => Pi[i] - p.review_period / 2, ready = new Float64Array(N), shelf = new Float64Array(N);
+    if (dem) {
+      const at = inp.parts.map(m => mIdx.get(m)), scope = Math.trunc(s.scope ?? 12), rate = Float64Array.from(at, q => (q === undefined ? 0 : dem.rate[q]));
+      const rc = requestCandidates(N, i => {
+        const q = at[i];
+        return q !== undefined && S.msld[q] < scope && inp.unit_cost[i] > 0 ? levelsOf(dem, q, months(i), { pack: inp.pack_size ? or0(inp.pack_size[i]) : 1 }) : null;
+      }, i => rate[i], inp.unit_cost, reqValue);
+      res = solve(this.highs, { ...inp, mu: rate }, { ...p, service_target: 0, disposal: false }, rc);
+      lap('solver');
+      if (!res.ok) return { error: `The optimiser found no plan: ${res.message}` };
+      for (const row of res.plan!) { const i = rc.part[row.cand]; levels[i] = rc.S[row.cand]; ready[i] = rc.fill[row.cand]; shelf[i] = rc.OH[row.cand]; }
+      res.plan = [];
+    }
     const nearest = evaluateLevels(candAll, N, i => levels[i]);
+    if (dem) for (let i = 0; i < N; i++) {
+      // units above the new level: clear them when the cost to hold them is more than the loss now
+      const extra = Math.max((inp.on_hand ? or0(inp.on_hand[i]) : 0) - levels[i], 0), uc = inp.unit_cost[i], sv = inp.salvage_value?.[i] ?? NaN;
+      const loss = Math.max(uc - (Number.isNaN(sv) ? p.salvage_rate * uc : sv), 0), hold = candAll.h[nearest[i]] * p.excess_horizon_years, out = p.disposal && hold > loss ? extra : 0;
+      res.plan!.push({ cand: nearest[i], excess_kept: extra - out, dispose_qty: out, writedown: out * loss, excess_hold_cost: (extra - out) * hold });
+    }
     // plan table
     const t: PlanT[] = [];
     for (const row of res.plan!) {
-      const i = cand.part[row.cand], c = cur[i], r = mIdx.get(inp.parts[i]), lv = levels[i], fx = effect[i];
+      const i = dem ? candAll.part[row.cand] : cand.part[row.cand], c = cur[i], r = mIdx.get(inp.parts[i]), lv = levels[i], fx = effect[i];
       // a usual order can be more than the highest level of the model: the extra units stay on the shelf
-      const j = fx ? nearest[i] : row.cand, C = fx ? candAll : cand, over = lv - C.S[j];
-      const mu = inp.mu[i];
+      const j = fx ? nearest[i] : row.cand, C = fx || dem ? candAll : cand, over = lv - C.S[j];
+      const mu = !dem ? inp.mu[i] : r === undefined ? 0 : dem.units[r];
       const grp = r === undefined ? null : S.pattern[r];
       // with a stock file, "now" is the real stock, not the nearest level that the model can choose
       const oh = hasStock ? Math.max(or0(inp.on_hand![i]), 0) : 0;
       const curS = hasStock ? Math.max(level(i), 0) : candAll.S[c];
-      const curFill = hasStock ? fillOneDay(oh, inp.mu[i], inp.sigma[i]) : candAll.fill[c];
+      const curFill = dem ? (r === undefined ? 1 : hasStock ? canServe(dem, r, oh) : levelsOf(dem, r, months(i), { only: curS }).ready[0]) : hasStock ? fillOneDay(oh, inp.mu[i], inp.sigma[i]) : candAll.fill[c];
       const curCost = hasStock ? candAll.h[c] * oh + 12 * Math.max(or0(inp.mu[i]), 0) * (1 - curFill) * candAll.s[c] + candAll.order[c] : candAll.cost[c];
       const action = classify(lv, curS);
       let drop = false;
@@ -240,12 +263,13 @@ export class Engine {
       }
       const pt: PlanT = {
         material: inp.parts[i], description: r === undefined ? null : S.description[r], group: grp,
-        group_name: grp ? GROUP_NAMES[grp] : null, action, current_level: curS, S: lv, mu, fill_rate: C.fill[j],
-        reason: reason(action, mu, r === undefined ? 0 : S.demand_months[r], n, drop, fx), OH: C.OH[j] + over, cost: C.cost[j] + over * C.h[j],
+        group_name: grp ? GROUP_NAMES[grp] : null, action, current_level: curS, S: lv, mu, fill_rate: dem ? ready[i] : C.fill[j],
+        reason: reason(action, mu, r === undefined ? 0 : S.demand_months[r], n, drop, fx), OH: dem ? shelf[i] : C.OH[j] + over, cost: C.cost[j] + over * C.h[j],
         unit_cost: inp.unit_cost[i], dispose_qty: row.dispose_qty, writedown: row.writedown,
         months_cover: mu > 0 ? lv / mu : NaN, cur_fill: curFill, cur_OH: hasStock ? oh : candAll.OH[c], cur_cost: curCost,
         on_shelf: hasStock ? oh > 0 : curS > 0,
       };
+      if (dem) pt.requests = r === undefined ? 0 : dem.rate[r];
       if (inp.on_hand) pt.on_hand = inp.on_hand[i];
       if (hasStock) {
         pt.order_qty = Math.max(lv - level(i), 0);
@@ -255,9 +279,9 @@ export class Engine {
     const out: any = buildRec(t, p.review_period, hasStock);
     lap('decisions');
     if (!commit) return { headline: out.headline, actions: out.actions.map((a: any) => ({ action: a.action, parts: a.parts })), slack: res.slack, timing_ms: tm };
-    Object.assign(ST, { S, fc, sigma, sel, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock, dead: null, pms: null });
+    Object.assign(ST, { S, fc, sigma, sel, demand: dem, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock, dead: null, pms: null });
     Object.assign(out, {
-      basis, has_stock: hasStock, rule: { on: !!rule.min_months, skipped: effect.filter(e => e === 'rare').length, usual: effect.filter(e => e === 'usual').length }, lead: lead && { median: lead.median, usual: lead.usual, own: lead.own }, months: n, gap: res.gap, slack: res.slack, message: res.message,
+      basis, has_stock: hasStock, request_value: reqValue, rule: { on: !!rule.min_months, skipped: effect.filter(e => e === 'rare').length, usual: effect.filter(e => e === 'usual').length }, lead: lead && { median: lead.median, usual: lead.usual, own: lead.own }, months: n, gap: res.gap, slack: res.slack, message: res.message,
       methods: sel ? split(['segment', 'method', 'alpha', 'parts', 'source'], sel.map(r => [r.segment, r.method, r.alpha, r.parts, r.source])) : null,
       next_period: perStr(M.periods[n - 1] + 1), timing_ms: tm,
     });
@@ -300,9 +324,9 @@ export class Engine {
       material,
       x: M.periods.map(perStr), y: i < 0 ? [] : Array.from(M.X.subarray(i * M.T, (i + 1) * M.T)),
       fx: [...M.periods, M.periods[M.T - 1] + 1].map(perStr),
-      fy: i < 0 ? [] : Array.from(fc.F.subarray(i * fc.W, (i + 1) * fc.W), v => Math.round(v * 100) / 100),
+      fy: i < 0 ? [] : this.st.demand ? unitForecast(this.st.lines, M, i).map(v => Math.round(v * 100) / 100) : Array.from(fc.F.subarray(i * fc.W, (i + 1) * fc.W), v => Math.round(v * 100) / 100),
       desc: String((i < 0 ? null : S.description[i]) ?? (k < 0 ? '' : stock!.description[k])), on_hand: k < 0 ? null : stock!.on_hand[k], group: i < 0 ? '' : GROUP_NAMES[S.pattern[i]] ?? '',
-      method: i < 0 ? '' : String(fc.used[i]),
+      method: i < 0 ? '' : this.st.demand ? 'Average of the last 12 months, recent months count more' : String(fc.used[i]),
       rec: r ? Object.fromEntries(keys.map(k => [k, clean((r as any)[k])])) : null,
     };
   }

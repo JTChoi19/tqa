@@ -2,11 +2,11 @@
 
 Prepared for the Toyota Quezon Avenue parts team. Not an official Toyota product.
 
-The planner reads the sales, stock, order and receipt files that SAP exports. It forecasts each part and uses a MILP
-to select the stock level. The page has five parts:
+The planner reads the sales, stock, order and receipt files that SAP exports. It counts the customer requests
+of each part to select the stock level. The page has five parts:
 
 - **Summary** (management): the share of the stock value that does not move against the TMP limit, the stock value for
-  each service level, and the sales that came from old stock. It prints on one page.
+  each choice of stock money, and the sales that came from old stock. It prints on one page.
 - **Clear** (management): the parts on the shelf that do not sell, in three groups by the age of the last sale or receipt.
   Each group has one suggested action (scrap or write off, discount, or keep 6 more months) and one approval. "Sold later" shows how
   many parts like these sold again in a test on past months. Hold back a part, or paste a list of parts to hold back. Print
@@ -82,7 +82,8 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/segmentation.ts` | Part groups (ADI/CV², new and non-moving parts). |
 | `src/forecasting.ts` | SES, Croston, SBA, TSB, MA12, method selection, residual σ, backtest MAE. |
 | `src/stats.ts` | Poisson and negative binomial functions (same as SciPy). |
-| `src/optimization.ts` | Candidate levels, cost model and the MILP (HiGHS solver, `highs` package). |
+| `src/requests.ts` | Customer requests of each part, and the candidate levels with the requests that they serve. |
+| `src/optimization.ts` | The MILP that selects the levels (HiGHS solver, `highs` package), and the cost model of the thesis. |
 | `src/recommend.ts` | Turns the plan into decisions and plain-language reasons. |
 | `src/simulation.ts` | Inventory replay for the test of the forecast methods. |
 | `src/fleet.ts` | Fleet-customer weight (φ). |
