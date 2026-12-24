@@ -1,7 +1,8 @@
 // The Order page: the parts to order now, the deliveries that are late, and the parts not to order again.
 // Wording follows ASD-STE100.
 import type { PlanT } from './recommend';
-import { DAYS_PER_MONTH, dayStr, isOpen, isStale, plannerStock, STALE_DAYS, type LeadTimes, type Supply } from './supply';
+import type { Lines } from './pipeline';
+import { DAYS_PER_MONTH, dayStr, isOpen, isStale, parseDay, plannerStock, STALE_DAYS, type LeadTimes, type Receipts, type Supply } from './supply';
 import { cmpStr } from './util';
 
 export interface RiskRow {
@@ -10,9 +11,34 @@ export interface RiskRow {
   /** Where the quantity comes from: the stock plan, or the use in the stock file for a part that has too few sales lines. */
   from: 'Plan' | 'Stock file';
   /** LARGE_UNITS or more, and more than LARGE_MONTHS months of average use. TMP looks at the monthly average, so it can reject the order as irregular. */
-  large: boolean; note: string;
+  large: boolean;
+  /** The quantity after a cut to LARGE_MONTHS months of use. The same as order_qty when the quantity is not large. */
+  cut_qty: number;
+  /** Most sales come right after a delivery, so TQA possibly buys the part for each job. */
+  per_job: boolean; note: string;
 }
 export const LARGE_MONTHS = 2, LARGE_UNITS = 10;
+/** Bought for each job: at least JOB_SHARE of the sale lines come JOB_DAYS days or less after a delivery. With fewer than JOB_LINES lines it is not known. */
+export const JOB_SHARE = 0.7, JOB_DAYS = 3, JOB_LINES = 3;
+
+/** The parts that TQA possibly buys for each job. A sale before the first receipt does not count. */
+export function jobParts(l: Lines, r: Receipts | null): Set<string> {
+  const got = new Map<string, number[]>(), n = new Map<string, [number, number]>(), out = new Set<string>();
+  if (!r) return out;
+  for (let i = 0; i < r.n; i++) if (r.qty[i] > 0) { const a = got.get(r.material[i]); if (a) a.push(r.day[i]); else got.set(r.material[i], [r.day[i]]); }
+  for (let i = 0; i < l.n; i++) {
+    const g = l.qty[i] > 0 ? got.get(l.material[i]) : undefined, day = g ? parseDay(l.date[i]) : NaN;
+    if (!g || Number.isNaN(day)) continue;
+    let last = -Infinity;
+    for (const d of g) if (d <= day && d > last) last = d;
+    if (last === -Infinity) continue;
+    const c = n.get(l.material[i]) ?? [0, 0];
+    c[0]++; if (day - last <= JOB_DAYS) c[1]++;
+    n.set(l.material[i], c);
+  }
+  for (const [p, [all, soon]] of n) if (all >= JOB_LINES && soon / all >= JOB_SHARE) out.add(p);
+  return out;
+}
 export interface OpenRow {
   po: string; material: string; description: string; status: 'Late' | 'Old' | 'On time'; order_date: string; days_open: number; days_late: number;
   units: number; value: number; type: string; vendor: string; out_of_stock: string;
@@ -34,8 +60,8 @@ function stockUse(s: Supply): Map<string, { mean: number; months: number }> | nu
 
 /** `fast` says if a part is fast-moving in the sales files. `plan` is null before the first plan. `review_days`: days between two orders. */
 export function supplyPage(s: Supply, lead: LeadTimes | null, plan: PlanT[] | null, fast: (part: string) => boolean,
-  o_: { fast_share?: number; review_days?: number; sold_6m?: (part: string) => number } = {}): SupplyPage {
-  const { fast_share = 0.5, review_days = DAYS_PER_MONTH / 4, sold_6m = () => 0 } = o_;
+  o_: { fast_share?: number; review_days?: number; sold_6m?: (part: string) => number; job?: Set<string> } = {}): SupplyPage {
+  const { fast_share = 0.5, review_days = DAYS_PER_MONTH / 4, sold_6m = () => 0, job = new Set<string>() } = o_;
   const at = new Map((s.stock?.parts ?? []).map((p, i) => [p, i]));
   const hand = new Map<string, number>();
   s.stock?.parts.forEach((p, i) => hand.set(p, (hand.get(p) ?? 0) + s.stock!.on_hand[i]));
@@ -65,9 +91,10 @@ export function supplyPage(s: Supply, lead: LeadTimes | null, plan: PlanT[] | nu
     const qty = planQty ?? Math.max(Math.ceil(mu * ((wait || 0) + review_days) / DAYS_PER_MONTH) - oh - onOrder, 0);
     const large = qty >= LARGE_UNITS && qty > LARGE_MONTHS * mu, n = late.get(m) ?? 0, d = Math.floor(left);
     const note = [oh > 0 ? (d < 1 ? 'Less than 1 day left' : `${d} ${d === 1 ? 'day' : 'days'} left`) : 'Out of stock', n ? 'Another order is late' : '',
-      large ? `More than ${LARGE_MONTHS} months of use` : '', planQty === null ? 'Quantity from the stock file' : ''].filter(x => x).join('. ');
+      planQty === null ? 'Quantity from the stock file' : ''].filter(x => x).join('. ');
     risk.push({ material: m, description: name, status: oh > 0 ? 'Can run out' : 'Out of stock', on_hand: oh, on_order: onOrder, order_qty: qty, unit_cost: cost,
-      order_cost: qty * (cost || 0), per_month: mu, days_left: left, delivery_days: wait, late_lines: n, from: planQty === null ? 'Stock file' : 'Plan', large, note });
+      order_cost: qty * (cost || 0), per_month: mu, days_left: left, delivery_days: wait, late_lines: n, from: planQty === null ? 'Stock file' : 'Plan', large,
+      cut_qty: large ? Math.max(Math.floor(LARGE_MONTHS * mu), 1) : qty, per_job: job.has(m), note });
   };
   if (s.stock && plan) {
     const done = new Set<string>();
@@ -108,5 +135,5 @@ export function supplySummary(d: SupplyPage) {
 /** The parts to order: fast-moving, out of stock or low, and the open orders are not enough. */
 export const orderRows = (d: SupplyPage) => d.risk.filter(r => r.order_qty > 0);
 
-export const ORDER_COLS = ['material', 'order_qty', 'description', 'unit_cost', 'order_cost', 'note', 'on_hand', 'on_order', 'per_month', 'days_left', 'delivery_days'] as const;
+export const ORDER_COLS = ['material', 'order_qty', 'description', 'unit_cost', 'order_cost', 'note', 'on_hand', 'on_order', 'per_month', 'days_left', 'delivery_days', 'cut_qty', 'per_job'] as const;
 export const OPEN_COLS = ['po', 'material', 'description', 'status', 'order_date', 'days_open', 'days_late', 'units', 'value', 'type', 'vendor', 'out_of_stock'] as const;

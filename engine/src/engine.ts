@@ -14,7 +14,7 @@ import { lineAmounts, type Amounts } from './amounts';
 import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, receivedIn, DAYS_PER_MONTH, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
 import { oldStock } from './oldstock';
 import { RULE_MIN_DATA, ruleLevel, usualOrders, type RuleEffect } from './stockrule';
-import { openList, OPEN_COLS, ORDER_COLS, orderRows, supplyPage, supplySummary, type OpenFilter } from './supplypage';
+import { openList, OPEN_COLS, ORDER_COLS, jobParts, orderRows, supplyPage, supplySummary, type OpenFilter } from './supplypage';
 import { cmpStr, csvCell, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
@@ -33,6 +33,7 @@ interface Stock { parts: string[]; cols: Record<string, (number | boolean)[]> }
 
 export class Engine {
   st: any = {};
+  private jobs: { l: Lines; r: Supply['receipts']; parts: Set<string> } | null = null;
   constructor(public highs: any) {}
 
   get loaded() { return !!this.st.monthly; }
@@ -378,7 +379,14 @@ export class Engine {
     const M: Monthly | undefined = this.st.monthly;
     const sold_6m = (p: string) => { const i = idx.get(p); let n = 0; if (M && i !== undefined) for (let t = Math.max(0, M.T - 6); t < M.T; t++) n += M.X[i * M.T + t]; return n; };
     return supplyPage(this.supply, this.lead, this.st.hasStock ? this.st.plan : null, p => S?.movement[idx.get(p) ?? -1] === 'Fast-moving',
-      { review_days: (this.st.p?.review_period ?? 0.25) * DAYS_PER_MONTH, sold_6m });
+      { review_days: (this.st.p?.review_period ?? 0.25) * DAYS_PER_MONTH, sold_6m, job: this.jobParts() });
+  }
+  /** The result stays until the sales or the receipts change, because this reads the date of each sale line. */
+  private jobParts(): Set<string> {
+    const l: Lines | undefined = this.st.lines, r = this.supply?.receipts ?? null;
+    if (!l) return new Set();
+    if (this.jobs?.l !== l || this.jobs.r !== r) this.jobs = { l, r, parts: jobParts(l, r) };
+    return this.jobs.parts;
   }
   supplyView() {
     const d = this.supplyRes();
@@ -391,17 +399,18 @@ export class Engine {
     return { total: l.length, value: l.reduce((a, r) => a + r.value, 0), rows: split([...OPEN_COLS], l.slice(0, 300).map(r => OPEN_COLS.map(k => r[k]))) };
   }
   openCsv(f: OpenFilter = {}): string { const d = this.supplyRes(); return d ? toCsv([...OPEN_COLS], openList(d, f).map(r => OPEN_COLS.map(k => r[k]))) : ''; }
-  orderCsv(): string { const d = this.supplyRes(); return d ? toCsv([...ORDER_COLS], orderRows(d).map(r => ORDER_COLS.map(k => r[k]))) : ''; }
-  /** Second priority for the Order page: the plan stocks these parts, but the shelf is empty. The parts that sell most often are first. */
+  /** Parts for the budget on the Order page: the plan stocks these parts, but the shelf is empty. The parts with the most requests (sale lines) in the last 12 months for each peso are first. */
   startList() {
     const d = this.supplyRes(), S: Seg = this.st.S;
     if (!d || !this.st.hasStock) return null;
     const now = new Set(d.risk.map(r => r.material)), at = new Map(S.parts.map((p, i) => [p, i]));
+    const l: Lines = this.st.lines, M: Monthly = this.st.monthly, asked = new Map<string, number>();
+    for (let i = 0; i < l.n; i++) if (l.qty[i] > 0 && l.period[i] > M.periods[M.T - 1] - 12) asked.set(l.material[i], (asked.get(l.material[i]) ?? 0) + 1);
     const rows = (this.st.plan as PlanT[]).filter(r => (r.order_qty ?? 0) > 0 && !((r.on_hand ?? 0) > 0) && !now.has(r.material))
-      .map(r => { const i = at.get(r.material); return { r, months: i === undefined ? 0 : S.demand_months[i], cost: r.order_qty! * r.unit_cost }; })
-      .sort((a, b) => b.months - a.months || a.cost - b.cost || cmpStr(a.r.material, b.r.material));
-    return split(['material', 'description', 'months_with_sales', 'on_hand', 'order_qty', 'unit_cost', 'order_cost'],
-      rows.map(({ r, months, cost }) => [r.material, r.description ?? '', months, or0(r.on_hand ?? 0), r.order_qty, r.unit_cost, cost]));
+      .map(r => { const i = at.get(r.material); return { r, months: i === undefined ? 0 : S.demand_months[i], asked: asked.get(r.material) ?? 0, cost: r.order_qty! * r.unit_cost }; })
+      .sort((a, b) => (b.asked / b.cost || 0) - (a.asked / a.cost || 0) || b.months - a.months || cmpStr(a.r.material, b.r.material));
+    return split(['material', 'description', 'months_with_sales', 'requests_last_12_months', 'on_hand', 'order_qty', 'unit_cost', 'order_cost'],
+      rows.map(({ r, months, asked, cost }) => [r.material, r.description ?? '', months, asked, or0(r.on_hand ?? 0), r.order_qty, r.unit_cost, cost]));
   }
   /** Parts that came in again in the last 12 months but do not move. */
   stopList(s: Record<string, any> = {}) { return this.deadRows(recentRows(this.deadRes(s))); }
