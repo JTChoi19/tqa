@@ -15,7 +15,8 @@ export const clearGroup = (r: DeadRow) =>
 /** Months between the test date and the last sales month. */
 const TEST_MONTHS = [10, 4];
 
-export interface SoldLater { at: string; months: number; parts: number[]; sold: number[] }
+/** `warn` is the same test for the early warning: parts with the last sale 3 to 5 months before the date. */
+export interface SoldLater { at: string; months: number; parts: number[]; sold: number[]; warn: { parts: number; sold: number } }
 
 /**
  * For two past dates, put the parts that were then on the shelf in the same groups, and count the parts that sold after that date.
@@ -38,7 +39,7 @@ export function soldLater(M: Monthly, stock: StockMonth | null, r: Receipts | nu
   for (const months of TEST_MONTHS) {
     const t = T - 1 - months, at = M.periods[t];
     if (t < DEAD_DEFAULTS.dead_months - 1 || at - first < DEAD_DEFAULTS.dead_months - 1) continue;
-    const parts = [0, 0, 0], sold = [0, 0, 0];
+    const parts = [0, 0, 0], sold = [0, 0, 0], warn = { parts: 0, sold: 0 };
     for (const p of all) {
       let units = hand.get(p) ?? 0, sale = -1, later = false, start = Infinity, last = -Infinity;
       const i = idx.get(p);
@@ -51,12 +52,13 @@ export function soldLater(M: Monthly, stock: StockMonth | null, r: Receipts | nu
         else if (n > 0) { if (q > last) last = q; if (q < start) start = q; }
       }
       const since = sale < 0 ? Infinity : t - sale;
+      if (units > 0 && since >= DEAD_DEFAULTS.warn_months && since < DEAD_DEFAULTS.slow_months) { warn.parts++; if (later) warn.sold++; }
       // the same rules as today: it did not sell for some months, and it did not come in for the first time in the last 12 months
       if (units <= 0 || since < DEAD_DEFAULTS.slow_months || (start < Infinity && at - start < DEAD_DEFAULTS.new_months && at - first >= DEAD_DEFAULTS.new_months)) continue;
       const g = groupOfAge(Math.min(since, at - last)) - 1;
       parts[g]++; if (later) sold[g]++;
     }
-    out.push({ at: perStr(at), months, parts, sold });
+    out.push({ at: perStr(at), months, parts, sold, warn });
   }
   return out;
 }

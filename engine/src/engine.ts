@@ -6,7 +6,7 @@ import { applyCap, buildCandidates, evaluateLevels, fillOneDay, makeParams, solv
 import { build as buildRec, classify, reason, GROUP_NAMES, type PlanT } from './recommend';
 import { compare } from './simulation';
 import { partPhi } from './fleet';
-import { deadStock, deadSummary, deadList, clearRows, recentRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
+import { deadStock, deadSummary, deadList, clearRows, recentRows, warnRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
 import { clearGroup, soldLater } from './cleargroups';
 import { salesMix } from './classes';
 import { dataFlags } from './dataflags';
@@ -440,8 +440,11 @@ export class Engine {
     return split(['material', 'description', 'months_with_sales', 'requests_last_12_months', 'on_hand', 'order_qty', 'unit_cost', 'order_cost'],
       rows.map(({ r, months, asked, cost }) => [r.material, r.description ?? '', months, asked, or0(r.on_hand ?? 0), r.order_qty, r.unit_cost, cost]));
   }
-  /** Parts that came in again in the last 12 months but do not move. */
-  stopList(s: Record<string, any> = {}) { return this.deadRows(recentRows(this.deadRes(s))); }
+  /** Parts not to order again: they came in again in the last 12 months but do not move ("again"), or they are about to stop moving ("warning"). */
+  stopList(s: Record<string, any> = {}) {
+    const d = this.deadRes(s), again = recentRows(d), warn = warnRows(d), t = this.deadRows([...again, ...warn]);
+    return { columns: [...t.columns, 'why'], data: t.data.map((r, i) => [...r, i < again.length ? 'again' : 'warning']) };
+  }
 
   /** How many sales came from old stock, for the Summary page. */
   oldStock() { return this.st.lines && this.supply ? oldStock(this.st.lines, this.st.monthly, this.supply.receipts) : null; }

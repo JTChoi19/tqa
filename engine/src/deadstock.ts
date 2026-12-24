@@ -173,6 +173,10 @@ const onShelf = (r: DeadRow, hasOH: boolean) => !hasOH || (r.on_hand ?? 0) > 0;
 export const recentRows = (d: DeadResult) => d.rows.filter(r => stuck(r) && onShelf(r, d.has_on_hand) && (r.recent_units ?? 0) > 0)
   .sort((a, b) => (b.recent_value ?? 0) - (a.recent_value ?? 0) || cmpStr(a.material, b.material));
 
+/** Early warning: parts on the shelf that did not sell for some months, but not long enough to be slow. The other "At risk" parts still sell. */
+export const warnRows = (d: DeadResult) => d.rows.filter(r => r.status === 'At risk' && (r.months_since_sale ?? 0) >= d.settings.warn_months && (r.on_hand ?? 0) > 0)
+  .sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || cmpStr(a.material, b.material));
+
 export function deadSummary(d: DeadResult) {
   const H = d.has_on_hand;
   const shelf = d.rows.filter(r => onShelf(r, H));

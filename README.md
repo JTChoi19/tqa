@@ -5,7 +5,9 @@ Prepared for the Toyota Quezon Avenue parts team. Not an official Toyota product
 The planner reads the sales, stock, order and receipt files that SAP exports. It counts the customer requests
 of each part to select the stock level. The page has five parts:
 
-- **Summary** (management): the share of the stock value that does not move against the TMP limit, the stock value for
+- **Summary** (management): the share of the stock value that does not move against the TMP limit, with one bar for each
+  stock month file (only the totals are kept, and only with "Remember my files and settings"), an early warning for parts
+  that are about to stop moving, the stock value for
   each choice of stock money, and the sales that came from old stock. It prints on one page.
 - **Clear** (management): the parts on the shelf that do not sell, in three groups by the age of the last sale or receipt.
   Each group has one suggested action (scrap or write off, discount, or keep 6 more months) and one approval. "Sold later" shows how
@@ -14,8 +16,8 @@ of each part to select the stock level. The page has five parts:
   came in during the last 12 months, are not in a group. Parts from a new stock file need a new approval.
 - **Order** (parts team): one order list that is ready to download, with the fast-moving parts to order now. The page cuts
   very large quantities, and it asks what to do with parts that are possibly bought for each job. A budget adds parts that
-  sell sometimes and have an empty shelf. Two smaller lists have the late orders to follow up, and the parts that came in
-  again but do not move.
+  sell sometimes and have an empty shelf. Two smaller lists have the late orders to follow up, and the parts not to
+  order again: they came in again but do not move, or they have an early warning.
 - **Count** (parts team): 25 parts to count each day (a setting). Type the units on the shelf, see the difference from SAP, and
   download the counts to correct SAP. The Clear and Order pages show the counts that differ from SAP.
 - **Method** (analysts): how the planner works, the test of the forecast methods, the part classes and groups, the full stock

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import loadHighs from 'highs';
 import { Engine, type RawTable } from '../src/engine';
-import { dayStr, joinSupply, leadTimes, parseDay, plannerStock, readSupply, splitTables, supplyReport } from '../src/supply';
+import { dayStr, joinSupply, leadTimes, parseDay, plannerStock, readSupply, splitTables, stockMonth, supplyReport } from '../src/supply';
 import { jobParts } from '../src/supplypage';
 import { levels } from '../src/requests';
 import { parseCsv, perStr } from '../src/util';
@@ -147,16 +147,31 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   const e = new Engine(highs), S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date'], rows: string[][] = [];
   const day = (m: number) => `${2024 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-10`, sell = (p: string, ...m: number[]) => m.forEach(x => rows.push([p, '1', '50', '70', 'General', day(x)]));
   for (let m = 0; m < 24; m++) sell('LIVE', m);
-  sell('AGAIN', 0, 22); sell('GONE', 1, 21); sell('YEAR', 3); // the last month is 23, so the test dates are months 13 and 19
+  sell('AGAIN', 0, 22); sell('GONE', 1, 21); sell('YEAR', 3); sell('STOPS', 10, 16, 22); // the last month is 23, so the test dates are months 13 and 19
   e.loadTables([T('s.csv', '', S, ...rows)]); assert.deepEqual(e.soldLater(), []);
   const g = (d: string, mat: string, q: string) => [d, mat, q, 'D' + d + mat, '10', 'P', '1', '101'], st = (m: string, oh: string) => [m, m + ' name', oh, 'J', '0', '10'];
   // GONE sold its last unit in month 21 and is not in the stock file. LATE came in after both dates. FRESH was new at month 13 and 19.
-  e.loadSupply([T('st.xlsx', 'S', ST, st('LIVE', '3'), st('AGAIN', '0'), st('YEAR', '2'), st('NEVER', '1'), st('LATE', '4'), st('FRESH', '2')),
+  e.loadSupply([T('st.xlsx', 'S', ST, st('LIVE', '3'), st('AGAIN', '0'), st('YEAR', '2'), st('STOPS', '1'), st('NEVER', '1'), st('LATE', '4'), st('FRESH', '2')),
     T('gr.xlsx', '', GR, g('2024-01-05', 'LIVE', '30'), g('2025-11-05', 'LATE', '4'), g('2025-01-20', 'FRESH', '2'))]);
   assert.deepEqual(e.soldLater(), [
-    { at: '2025-02', months: 10, parts: [1, 2, 1], sold: [0, 2, 0] }, // NEVER; AGAIN and GONE; YEAR (10 months)
-    { at: '2025-08', months: 4, parts: [1, 3, 0], sold: [0, 2, 0] },
+    { at: '2025-02', months: 10, parts: [1, 2, 1], sold: [0, 2, 0], warn: { parts: 1, sold: 1 } }, // NEVER; AGAIN and GONE; YEAR (10 months)
+    { at: '2025-08', months: 4, parts: [1, 3, 0], sold: [0, 2, 0], warn: { parts: 1, sold: 1 } },
   ]);
+}
+// the month of the stock file, from its name or from the last order or receipt
+for (const [f, m] of [['NOV 2026 PARTS STOCK MONTH.xlsx', '2026-11'], ['Parts_Stock_December2026.xlsx', '2026-12'], ['stock 2026-01.csv', '2026-01'], ['stock_20260215.csv', '2026-02'], ['maybe 5.csv', '2025-06'], ['stock.csv', '2025-06']])
+  assert.equal(stockMonth(f, parseDay('2025-06-30')), m, f);
+assert.equal(stockMonth('stock.csv', NaN), '');
+// early warning: the last sale was 3 to 5 months ago, and the shelf still has units
+{
+  const e = new Engine(highs), S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date'], rows: string[][] = [];
+  const day = (m: number) => `${2024 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-10`, sell = (p: string, ...m: number[]) => m.forEach(x => rows.push([p, '1', '50', '70', 'General', day(x)]));
+  for (let m = 0; m < 24; m++) sell('LIVE', m);
+  sell('WARN', 1, 5, 9, 19); sell('EMPTY', 1, 5, 9, 19); sell('SLOW', 1, 5, 9); sell('OK', 1, 5, 9, 21);
+  e.loadTables([T('s.csv', '', S, ...rows)]);
+  e.loadSupply([T('st.xlsx', 'S', ST, ...['LIVE', 'WARN', 'SLOW', 'OK'].map(p => [p, p, '2', 'B', '0', '10']), ['EMPTY', 'x', '0', 'B', '0', '10'])]);
+  assert.ok(!(e.run({}) as any).error);
+  const l: any = e.stopList(); assert.deepEqual(l.data.map((r: any) => [r[0], r[l.columns.indexOf('why')]]), [['WARN', 'warning']]);
 }
 // parts bought for each job: the sale comes 3 days or less after a delivery
 {
