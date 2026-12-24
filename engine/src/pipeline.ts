@@ -16,7 +16,6 @@ export const ALIASES: Record<string, string[]> = {
   order_type: ['order type'],
   order_desc: ['description'],
   job_type: ['job type'],
-  job_desc: ['job description'],
   material: ['material', 'part number', 'part no.', 'part no', 'part_no', 'part_number', 'partno', 'part code', 'sku', 'item code', 'item no.', 'material number'],
   material_desc: ['material description', 'part description', 'part name', 'item description', 'description of part'],
   valuation_class: ['valuation class', 'valuation'],
@@ -32,9 +31,6 @@ export const ALIASES: Record<string, string[]> = {
   cancel_flag: ['cancelled billing indicator'],
   cancel_billing_no: ['cancellation billing no.'],
   model_text: ['model text 1', 'model text', 'vehicle model', 'model'],
-  vin: ['vin'],
-  plate: ['lic. plate no.', 'lic plate'],
-  km: ['km reading'],
   status: ['order status description'],
 };
 const MATERIAL_ALIASES = new Set(ALIASES.material);
@@ -45,9 +41,8 @@ export const REQUIRED_HELP = "Each file needs a part number column (for example 
 /** Only the canonical columns the planner uses later. */
 const USED = ['invoice_date', 'period_col', 'billing_date', 'customer_code', 'customer_name', 'material', 'material_desc',
   'material_group_desc', 'qty', 'net_sales', 'cost', 'cancel_flag', 'model_text',
-  // vehicle fields for the retention page (not used by the planner)
-  'vin', 'plate', 'km', 'job_desc', 'order_type',
-  // list price and discount for the margin check (not used by the planner)
+  // order type for the data check, list price and discount for the unit amounts (amounts.ts)
+  'order_type',
   'srp', 'discount'] as const;
 type Col = typeof USED[number];
 
@@ -115,8 +110,8 @@ export interface Lines {
   qty: Float64Array; revenue: Float64Array; cost: Float64Array;
   customer_code: Cell[]; customer_name: Cell[]; vehicle_model: string[]; vehicle_family: string[];
   /** Month of the invoice date (else the sheet month), and the vehicle fields. Used by retention only. */
-  visit_period: Int32Array; vin: Cell[]; plate: Cell[]; km: Float64Array; job_desc: Cell[]; order_type: Cell[];
-  /** Line list price (SRP) and discount amount, NaN when the file has no such column. Used by the margin check only. */
+  visit_period: Int32Array; order_type: Cell[];
+  /** Line list price (SRP) and discount amount, NaN when the file has no such column. Used for the unit amounts only. */
   srp: Float64Array; discount: Float64Array;
 }
 export interface Monthly { parts: string[]; periods: number[]; T: number; X: Float64Array }
@@ -231,9 +226,7 @@ function cleanLines(frames: Frame[]): { lines: Lines; audit: Record<string, any>
     customer_name: rows.map(r => r.f.cols.customer_name[r.i]),
     vehicle_model: [], vehicle_family: [],
     visit_period: Int32Array.from(rows, (r, j) => (Number.isNaN(r.date) ? period[j] : r.date)),
-    vin: rows.map(r => r.f.cols.vin[r.i]), plate: rows.map(r => r.f.cols.plate[r.i]),
-    km: Float64Array.from(rows, r => toNum(r.f.cols.km[r.i])),
-    job_desc: rows.map(r => r.f.cols.job_desc[r.i]), order_type: rows.map(r => r.f.cols.order_type[r.i]),
+    order_type: rows.map(r => r.f.cols.order_type[r.i]),
     srp: Float64Array.from(rows, r => toNum(r.f.cols.srp[r.i])), discount: Float64Array.from(rows, r => toNum(r.f.cols.discount[r.i])),
   };
   rows.forEach((r, j) => {

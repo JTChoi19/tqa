@@ -1,4 +1,5 @@
 // Smoke test for the dead stock functions: node dist/dead.mjs <sales files...> [--stock file]
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import loadHighs from 'highs';
 import { Engine } from '../src/engine';
@@ -7,10 +8,9 @@ import { readXlsx } from '../src/xlsx_fast';
 
 const args = process.argv.slice(2);
 let stock = '';
-const tables: any[] = [], vehFiles: string[] = [];
+const tables: any[] = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--stock') { stock = args[++i]; continue; }
-  if (args[i] === '--veh') { vehFiles.push(args[++i]); continue; }
   const f = args[i], base = f.split('/').pop()!;
   if (/\.csv$/i.test(f)) tables.push({ file: base, sheet: '', rows: parseCsv(readFileSync(f, 'utf8')) });
   else { const b = readFileSync(f); tables.push(...await readXlsx(base, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))); }
@@ -30,23 +30,6 @@ console.log(cl.columns.join(' | '), cl.data.length);
 for (const row of cl.data.slice(0, 8)) console.log(row.join(' | '));
 const l: any = E.deadParts({ status: 'At risk' });
 console.log('at risk', l.total, l.rows.data.slice(0, 3));
-const t1 = performance.now();
-const rt: any = E.ret({});
-console.log('ret ms', Math.round(performance.now() - t1));
-console.log(JSON.stringify({ ...rt, cohorts: rt.cohorts.slice(0, 4), by_model: rt.by_model.slice(0, 5) }));
-const rl: any = E.retParts({ status: 'Late' });
-console.log('late', rl.total, rl.rows.data.slice(0, 3));
-const t2 = performance.now();
-const fcx: any = E.forecastCheck(null, 3);
-console.log('forecast check ms', Math.round(performance.now() - t2));
-console.log(JSON.stringify({ ...fcx, drift: fcx.drift ? { total: fcx.drift_count, first: fcx.drift.data.slice(0, 3) } : null }));
-const snap = E.forecastSnapshot('now');
-console.log('snapshot parts', snap.parts.length, 'bytes', JSON.stringify(snap).length, E.forecastCheck(snap).ok);
-if (vehFiles.length) {
-  console.log(E.loadVehicles(vehFiles.map(f => ({ file: f.split('/').pop(), sheet: '', rows: parseCsv(readFileSync(f, 'utf8')) }))));
-  const vr: any = E.vehicleReport({});
-  console.log(JSON.stringify({ ...vr, by_month: vr.by_month.slice(-6) }));
-}
 // ---- phase 4 ----
 const t3 = performance.now();
 const wi: any = E.whatIf({}, [{}, { service_target: 0.9 }, { service_target: 0.98 }, { lead_time: 2 }, { budget: r.headline.value_rec * 0.8 }]);
@@ -56,16 +39,16 @@ console.log('base', Math.round(r.headline.ready_rec * 1000) / 10, Math.round(r.h
 const t4 = performance.now();
 const mx: any = E.mix({});
 console.log('mix ms', Math.round(performance.now() - t4));
-const { top: mtop, curve, ...mrest } = mx;
-console.log(JSON.stringify({ ...mrest, groups: mrest.groups.slice(0, 4) }));
-console.log('curve pts', curve.length, curve.slice(0, 3), mtop.data.slice(0, 2));
-console.log('flagged', E.mixParts({ flag: 'Any' }).total, E.mixCsv({ flag: 'Sold below cost' }).split('\n').slice(0, 2));
+console.log(JSON.stringify(mx));
+assert.equal(mx.matrix.reduce((a: number, c: any) => a + c.parts, 0), mx.parts);
+assert.ok(mx.parts_for_80 > 0 && mx.parts_for_80 <= mx.parts);
+// find a part: the exact number comes first, a name also works, and no text finds nothing
+const first = E.st.S.parts[0], fd: any = E.find(first.toLowerCase());
+assert.equal(fd.rows.data[0][0], first);
+assert.ok(E.find(String(E.st.S.description[0])).total >= 1);
+assert.equal(E.find(' ').total, 0);
 const t5 = performance.now();
 const fl: any = E.flags({});
 console.log('flags ms', Math.round(performance.now() - t5));
 for (const f of fl.flags) console.log('flag', f.key, f.level, f.count, f.detail.slice(0, 200));
 console.log('spikes', fl.spike_count, fl.spikes.slice(0, 3));
-const t6 = performance.now();
-const pm: any = E.pms({});
-console.log('pms ms', Math.round(performance.now() - t6));
-console.log(JSON.stringify({ ...pm, top: pm.top ? pm.top.data.slice(0, 5) : null }));

@@ -2,36 +2,26 @@
 
 Prepared for the Toyota Quezon Avenue parts team. Not an official Toyota product.
 
-The planner reads Parts Retail Sales (PRS) data, puts parts into groups, forecasts each part,
-and uses a MILP to select the stock level for each part. The Stock decisions page gives the decisions:
-which parts to stop stocking, keep less of, keep more of, or start stocking. The Clear page lists
-the parts on the shelf that do not sell, the largest value first. For each part, management selects scrap, write off,
-discount or keep, then prints one approval sheet or downloads the decisions. Parts that show use in the stock file, and
-parts that first came in during the last 12 months, are not in the list. A count sheet lists the parts to count first.
+The planner reads the sales, stock, order and receipt files that SAP exports. It forecasts each part and uses a MILP
+to select the stock level. The page has five parts:
 
-The **Order** page has three lists: the fast-moving parts to order now with the quantity and the cost, the late orders to
-follow up, and the parts that came in again but do not move. The first list also has the parts that the stock file shows
-as used without a sales line. The Customer retention page follows each vehicle (VIN) on the workshop lines: who comes back for the next PMS, and who is due, late
-or lost. It shows plates and models, not customer names. With an optional vehicle sales file, it also shows how
-many sold vehicles came for their first service. The Forecast check page compares the forecast with real sales
-(a test on past months, or a forecast saved in the browser after an earlier upload). The Summary prints on
-one page.
+- **Summary** (management): the share of the stock value that does not move against the TMP limit, the stock value for
+  each service level, and the sales that came from old stock. It prints on one page.
+- **Clear** (management): the parts on the shelf that do not sell, the largest value first. For each part, select scrap,
+  write off, discount or keep, then print one approval sheet or download the decisions. Parts that show use in the stock
+  file, and parts that first came in during the last 12 months, are not in the list.
+- **Order** (parts team): the fast-moving parts to order now with the quantity and the cost, the late orders to follow
+  up, and the parts that came in again but do not move.
+- **Count** (parts team): the count sheet for the parts to count first.
+- **Method** (analysts): how the planner works, the test on past months, the part classes and groups, the full stock
+  plan and the old open orders as files, and the settings.
 
-The Stock decisions page has a **What if?** section: change the service target, the delivery time or a stock
-budget and compare the result with the plan (the plan itself does not change), or draw the stock budget
-against the share of parts ready. The **Sales mix** page shows the Pareto curve, the ABC-XYZ part classes,
-gross profit by material group, and a margin check (parts sold below cost, low margin, high discount). The
-Load data page has a **Data check** (repeated sheets, missing months, returns, cancelled lines, dates outside the
-sheet month, sudden spikes, and amounts given per unit). The Customer retention page also estimates the
-**parts for the coming PMS visits**.
-
-A switch at the top selects the view. **Management** shows the Summary (the share of
-stock value that does not move against the limit, the stock value for each service level, and the sales from old stock),
-the stock decisions and the Clear page. **Parts team** shows the stock decisions, the full
-parts list, and the Clear page.
+**Files** in the header opens the page to load data. It also has a data check (repeated sheets, missing months, returns,
+cancelled lines, dates outside the sheet month, sudden spikes, and amounts given per unit). **Find a part** in the header
+opens the sales history and the decision of one part. The page opens on the last used page.
 
 The planner is a static web page (`docs/`). All calculations run in the user's browser, in a
-background script (Web Worker). Uploaded files do not leave the computer. The user can select "Remember my files and settings" on the Load data page to keep
+background script (Web Worker). Uploaded files do not leave the computer. The user can select "Remember my files and settings" on the Files page to keep
 them in the browser (IndexedDB); this is off by default. There is no server and
 nothing to install for users.
 
@@ -81,7 +71,7 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/worker.ts` | The Web Worker: messages from the page, file reading, progress text. |
 | `src/xlsx_fast.ts` | Fast `.xlsx` reader (uses the browser's own unzip). It does not read `.xls`. |
 | `src/readers.ts` | Reads large Excel files with some helper workers at the same time. |
-| `src/engine.ts` | One planning session: load data, run the plan, the parts list, one part, the CSV, How it works. |
+| `src/engine.ts` | One planning session: load data, run the plan, find a part, one part, the CSV files, the Method page. |
 | `src/pipeline.ts` | Reads and cleans PRS tables, builds the part × month demand and the part master. |
 | `src/segmentation.ts` | Part groups (ADI/CV², new and non-moving parts). |
 | `src/forecasting.ts` | SES, Croston, SBA, TSB, MA12, method selection, residual σ, backtest MAE. |
@@ -90,14 +80,10 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/recommend.ts` | Turns the plan into decisions and plain-language reasons. |
 | `src/simulation.ts` | Inventory replay for the test on past months. |
 | `src/fleet.ts` | Fleet-customer weight (φ). |
-| `src/retention.ts` | Customer retention: vehicles (VIN) and PMS visits from the workshop lines, return rates, due and late list. |
-| `src/forecastcheck.ts` | Forecast check: saved or test forecast against the sales of later months, parts that drifted. |
-| `src/vehsales.ts` | Optional vehicle sales file (wholesale or releases): from sale to first service. |
-| `src/classes.ts` | Sales mix: Pareto curve, ABC-XYZ classes, margin check. |
+| `src/classes.ts` | Part classes (ABC-XYZ) for the Method page. |
 | `src/dataflags.ts` | Data check on the uploaded sales lines. |
 | `src/supply.ts` | Purchase orders, goods receipts and the stock month file as SAP exports them: finds the file type from the column names, skips total rows, and reports missing months and old open orders. |
 | `src/amounts.ts` | Finds exports where SRP and cost are per unit but the discount is per line (the TQA PRS export), and the pipeline then rebuilds the sale-line totals. Same rule in the Python reference. |
-| `src/pmsparts.ts` | Parts for the coming PMS visits (vehicles due × return rate × parts per check-up). |
 | `src/deadstock.ts` | Dead and slow stock: status per part, stock value, suggested action, vehicle models that leave the fleet. |
 | `src/oldstock.ts` | Sales from old stock: how long before each sale the part last came in. |
 | `src/util.ts` | CSV reader, date reader, rounding and other helpers. |
@@ -106,10 +92,8 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 
 The demo data is invented. The part numbers start with `DEMO-`, every part name ends with "(demo)",
 and the customers, prices and costs are made up. Its results say nothing about TQA. To make it again,
-run `python tools/make_demo.py` (it writes `demo/` and `docs/data/`). `demo_vehicle_sales.csv` is a fake
-vehicle sales file for the "From sale to first service" section. The demo sales also have the columns
-Original SRP and Discount Amount, 8 parts with a high discount, and a few clearance lines sold below cost, so the
-margin check has examples.
+run `python tools/make_demo.py` (it writes `demo/` and `docs/data/`). `demo_vehicle_sales.csv` is only in `demo/`. The
+file check uses it as a file that the planner does not read.
 
 Do not add any real PRS export to the repository.
 
@@ -117,6 +101,6 @@ Do not add any real PRS export to the repository.
 
 | Path | What it holds |
 |---|---|
-| `demo/` | Fake demo data (same files as `docs/data/`). |
+| `demo/` | Fake demo data. `docs/data/` has a copy of the files that the page uses. |
 | `tools/make_demo.py` | Makes the demo files again. Nothing in it comes from TQA data. |
 | `MODEL_NOTES.md` | Model, approved edits and placeholder values. |
