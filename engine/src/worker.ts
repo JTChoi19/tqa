@@ -5,6 +5,7 @@ import { Engine, type RawTable } from './engine';
 import { parseCsv } from './util';
 import { splitTables } from './supply';
 import { readXlsx } from './xlsx_fast';
+import { readParallel, serveReader, type InFile } from './readers';
 
 declare const self: any;
 const base = new URL('.', self.location.href).href;
@@ -15,22 +16,9 @@ async function boot() {
   const highs = await loadHighs({ locateFile: (f: string) => base + 'vendor/' + f });
   engine = new Engine(highs);
 }
-const ready = boot();
-
-let xlsxLoaded = false;
-function xlsx(): any {
-  if (!xlsxLoaded) {
-    progress('Loading the Excel reader…');
-    // module workers cannot use importScripts; evaluate the vendored UMD build instead
-    const req = new XMLHttpRequest();
-    req.open('GET', base + 'vendor/xlsx.full.min.js', false);
-    req.send();
-    if (req.status !== 200) throw new Error(`vendor/xlsx.full.min.js: HTTP ${req.status}. Check that the file is in the vendor folder.`);
-    (0, eval)(req.responseText);
-    xlsxLoaded = true;
-  }
-  return self.XLSX;
-}
+// The same file also runs as a helper that only reads Excel sheets (see readers.ts).
+const HELPER = self.name === 'reader';
+const ready = HELPER ? new Promise<void>(() => {}) : boot();
 
 async function getText(path: string) {
   const r = await fetch(base + path, { cache: 'no-cache' });
@@ -38,24 +26,28 @@ async function getText(path: string) {
   return r.text();
 }
 
-async function readTables(files: { name: string; data: ArrayBuffer }[]): Promise<RawTable[]> {
+const isXlsx = (name: string) => /\.xls[xm]$/i.test(name);
+
+async function readTables(files: InFile[]): Promise<RawTable[]> {
+  for (const f of files) if (!isXlsx(f.name) && !/\.csv$/i.test(f.name))
+    throw new Error(`The planner cannot read ${f.name}. Open it in Excel, save it as an Excel Workbook (.xlsx) or CSV, and load the new file.`);
+  // Large Excel files: use some helper workers. If they cannot run, read the files one by one here.
+  const books = files.filter(f => isXlsx(f.name));
+  const size = books.reduce((a, f) => a + f.data.byteLength, 0);
+  const helpers = Math.min(4, (self.navigator?.hardwareConcurrency || 2));
+  let ready: RawTable[][] | null = null;
+  if (size > 1e6 && helpers > 1) {
+    try { ready = await readParallel(books, helpers, progress); } catch (err) { console.warn('Reading the files one by one', err); }
+  }
   const tables: RawTable[] = [];
   for (const f of files) {
-    if (/\.csv$/i.test(f.name)) {
+    if (!isXlsx(f.name)) {
       progress(`Reading ${f.name}…`);
       tables.push({ file: f.name, sheet: '', rows: parseCsv(new TextDecoder().decode(f.data)) });
-      continue;
-    }
-    if (/\.xls[xm]$/i.test(f.name)) {
-      try { tables.push(...await readXlsx(f.name, f.data, progress)); continue; }
-      catch (err) { console.warn('Fast Excel reader failed, using SheetJS', err); }
-    }
-    const X = xlsx();
-    progress(`Reading ${f.name}…`);
-    const wb = X.read(new Uint8Array(f.data), { type: 'array', cellDates: true, dense: true });
-    for (const sn of wb.SheetNames) {
-      progress(`Reading ${f.name}, sheet ${sn}…`);
-      tables.push({ file: f.name, sheet: sn, rows: parseCsv(X.utils.sheet_to_csv(wb.Sheets[sn], { dateNF: 'yyyy-mm-dd' })) });
+    } else if (ready) tables.push(...ready[books.indexOf(f)]);
+    else {
+      try { tables.push(...await readXlsx(f.name, f.data, progress)); }
+      catch (err: any) { throw new Error(`The planner cannot read ${f.name} (${err?.message || err}). Open it in Excel, save it again as an Excel Workbook (.xlsx), and load the new file.`); }
     }
   }
   return tables;
@@ -129,7 +121,8 @@ const api: Record<string, (...a: any[]) => any> = {
   analyst(b: any) { if (b?.run) progress('Testing the plan on past months…'); return engine!.analyst(b); },
 };
 
-self.onmessage = async (e: MessageEvent) => {
+if (HELPER) serveReader();
+else self.onmessage = async (e: MessageEvent) => {
   const { id, fn, args } = e.data;
   try {
     await ready;

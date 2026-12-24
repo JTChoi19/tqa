@@ -25,12 +25,13 @@ stock), the stock decisions and a dead stock summary. **Parts team** shows the s
 parts list, and the dead stock watchlist with actions and a CSV export.
 
 The planner is a static web page (`docs/`). All calculations run in the user's browser, in a
-background script (Web Worker). Uploaded files do not leave the computer. There is no server and
+background script (Web Worker). Uploaded files do not leave the computer. The user can select "Remember my files and settings" on the Load data page to keep
+them in the browser (IndexedDB); this is off by default. There is no server and
 nothing to install for users.
 
 | Part | Folder | What it is |
 |---|---|---|
-| Website | `docs/` | The page (`index.html`), the planner engine (`engine.js`), the solver and the Excel reader (`vendor/`), the Noto Sans font files (`fonts/`, open licence in `OFL.txt`), and the fake demo data (`data/`). This folder is what GitHub Pages publishes. |
+| Website | `docs/` | The page (`index.html`), the planner engine (`engine.js`), the solver (`vendor/`), the Noto Sans font files (`fonts/`, open licence in `OFL.txt`), and the fake demo data (`data/`). This folder is what GitHub Pages publishes. |
 | Engine source | `engine/` | TypeScript source of `engine.js`, the build script and the parity test. |
 
 ## Put the website on GitHub Pages
@@ -47,8 +48,7 @@ top level, not inside a `tqa_platform/` folder.
 
 The first visit downloads about 4.5 MB (mostly the solver, `vendor/highs.wasm`), all from the same
 site. The page needs no outside download (no CDN), so company networks that block CDNs do not stop it.
-The browser keeps the files, so later visits start in about a second. The Excel reader
-(`vendor/xlsx.full.min.js`, 0.9 MB) loads only when a file is not a normal `.xlsx` (for example `.xls`).
+The browser keeps the files, so later visits start in about a second.
 
 To check the page on your computer, serve the folder (a page opened as a file cannot start a Web Worker):
 
@@ -64,7 +64,7 @@ You need Node.js 20 or newer.
 ```bash
 cd engine
 npm install
-npm run build        # writes docs/engine.js and copies vendor/highs.wasm and vendor/xlsx.full.min.js
+npm run build        # writes docs/engine.js and copies vendor/highs.wasm
 npm run typecheck
 npm run supplycheck  # checks the orders, receipts and stock file reader on the demo files
 npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # prints the dead stock summary
@@ -73,7 +73,8 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | File | What it holds |
 |---|---|
 | `src/worker.ts` | The Web Worker: messages from the page, file reading, progress text. |
-| `src/xlsx_fast.ts` | Fast `.xlsx` reader (uses the browser's own unzip). Other formats go to SheetJS. |
+| `src/xlsx_fast.ts` | Fast `.xlsx` reader (uses the browser's own unzip). It does not read `.xls`. |
+| `src/readers.ts` | Reads large Excel files with some helper workers at the same time. |
 | `src/engine.ts` | One planning session: load data, run the plan, the parts list, one part, the CSV, How it works. |
 | `src/pipeline.ts` | Reads and cleans PRS tables, builds the part × month demand and the part master. |
 | `src/segmentation.ts` | Part groups (ADI/CV², new and non-moving parts). |
