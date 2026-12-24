@@ -106,6 +106,7 @@ const api: Record<string, (...a: any[]) => any> = {
   plan_csv() { return engine!.planCsv(); },
   dead(s: any) { return engine!.dead(s); },
   dead_parts(f: any, s: any) { return engine!.deadParts(f, s); },
+  count_csv(s: any) { return engine!.countCsv(s); },
   dead_csv(f: any, s: any) { return engine!.deadCsv(f, s); },
   overview() { return engine!.overview(); },
   ret(s: any) { return engine!.ret(s); },
