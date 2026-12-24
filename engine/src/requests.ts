@@ -17,6 +17,7 @@ const TAIL = 0.999, MAX_LEVEL = 1e6;
 
 /** SAP order type of body repair jobs. The customer waits for these jobs, so there is time to order the parts. The plan keeps no stock for them. */
 export const BODY_REPAIR = 'Z201';
+export const isBodyRepair = (l: Lines, i: number) => String(l.order_type[i] ?? '').trim().toUpperCase() === BODY_REPAIR;
 
 export interface Demand {
   /** Requests a month, the uncertainty (variance) of that number, and units a month. */
@@ -46,7 +47,7 @@ function counts(l: Lines, M: Monthly, missing: number[]): { R: Float64Array; X: 
   const q: number[][] = Array.from({ length: N }, () => []);
   for (let i = 0; i < l.n; i++) {
     const t = l.period[i] - M.periods[0], k = at.get(l.material[i]);
-    if (t < 0 || t >= T || k === undefined || String(l.order_type[i] ?? '').trim().toUpperCase() === BODY_REPAIR) continue;
+    if (t < 0 || t >= T || k === undefined || isBodyRepair(l, i)) continue;
     X[k * T + t] += l.qty[i];
     if (l.qty[i] > 0) { R[k * T + t]++; q[k].push(l.qty[i]); }
   }

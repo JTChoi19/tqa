@@ -75,7 +75,7 @@ if (!isMainThread) {
   assert.ok(!(e.loadTables([bad(demo('demo_sales.csv'))]) as any).error);
   assert.ok(!(e.loadSupply(['demo_orders.csv', 'demo_receipts.csv', 'demo_stock_month.csv'].map(f => bad(demo(f)))) as any).error);
   assert.ok(!(e.run({ min_months: 3, usual_max_cost: 10000 }) as any).error);
-  for (const [name, text] of [['plan', e.planCsv()], ['order', e.orderCsv()], ['late', e.openCsv({ status: 'Late' })], ['old', e.openCsv({ status: 'Old' })]]) {
+  for (const [name, text] of [['plan', e.planCsv()], ['late', e.openCsv({ status: 'Late' })], ['old', e.openCsv({ status: 'Old' })]]) {
     const rows = parseCsv(text).slice(1);
     assert.ok(rows.length && rows.some(r => r.some(c => c?.startsWith("'="))), name + ' has the test parts');
     for (const r of rows) for (const c of r) assert.ok(c == null || !/^\s*[=+@]/.test(c) && !/^\s*-(?![\d.]+$)/.test(c), `${name}: ${c}`);

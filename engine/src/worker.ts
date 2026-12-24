@@ -100,7 +100,6 @@ const api: Record<string, (...a: any[]) => any> = {
   supply_view() { return engine!.supplyView(); },
   open_orders(f: any) { return engine!.openOrders(f); },
   open_csv(f: any) { return engine!.openCsv(f); },
-  order_csv() { return engine!.orderCsv(); },
   start_list() { return engine!.startList(); },
   stop_list(s: any) { return engine!.stopList(s); },
   sold_later() { return engine!.soldLater(); },

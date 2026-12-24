@@ -111,6 +111,8 @@ export interface Lines {
   customer_code: Cell[]; customer_name: Cell[]; vehicle_model: string[]; vehicle_family: string[];
   /** Month of the invoice date (else the sheet month), and the vehicle fields. Used by the data check only. */
   visit_period: Int32Array; order_type: Cell[];
+  /** The invoice date as it is in the file. Only the check for parts bought for each job reads the day. */
+  date: Cell[];
   /** Line list price (SRP) and discount amount, NaN when the file has no such column. Used for the unit amounts only. */
   srp: Float64Array; discount: Float64Array;
 }
@@ -227,6 +229,7 @@ function cleanLines(frames: Frame[]): { lines: Lines; audit: Record<string, any>
     vehicle_model: [], vehicle_family: [],
     visit_period: Int32Array.from(rows, (r, j) => (Number.isNaN(r.date) ? period[j] : r.date)),
     order_type: rows.map(r => r.f.cols.order_type[r.i]),
+    date: rows.map(r => r.f.cols.invoice_date[r.i] ?? r.f.cols.billing_date[r.i]),
     srp: Float64Array.from(rows, r => toNum(r.f.cols.srp[r.i])), discount: Float64Array.from(rows, r => toNum(r.f.cols.discount[r.i])),
   };
   rows.forEach((r, j) => {

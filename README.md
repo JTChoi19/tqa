@@ -12,9 +12,10 @@ of each part to select the stock level. The page has five parts:
   many parts like these sold again in a test on past months. Hold back a part, or paste a list of parts to hold back. Print
   a one-page approval sheet, or download the full part list. Parts that show use in the stock file, and parts that first
   came in during the last 12 months, are not in a group. Parts from a new stock file need a new approval.
-- **Order** (parts team): the fast-moving parts to order now with the quantity and the cost, the late orders to follow
-  up, and the parts that came in again but do not move.
-  A second list, "Start to stock", has parts that sell sometimes and have an empty shelf.
+- **Order** (parts team): one order list that is ready to download, with the fast-moving parts to order now. The page cuts
+  very large quantities, and it asks what to do with parts that are possibly bought for each job. A budget adds parts that
+  sell sometimes and have an empty shelf. Two smaller lists have the late orders to follow up, and the parts that came in
+  again but do not move.
 - **Count** (parts team): 25 parts to count each day (a setting). Type the units on the shelf, see the difference from SAP, and
   download the counts to correct SAP. The Clear and Order pages show the counts that differ from SAP.
 - **Method** (analysts): how the planner works, the test of the forecast methods, the part classes and groups, the full stock

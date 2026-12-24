@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import loadHighs from 'highs';
 import { Engine, type RawTable } from '../src/engine';
 import { dayStr, joinSupply, leadTimes, parseDay, plannerStock, readSupply, splitTables, supplyReport } from '../src/supply';
+import { jobParts } from '../src/supplypage';
 import { levels } from '../src/requests';
 import { parseCsv, perStr } from '../src/util';
 
@@ -157,6 +158,15 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
     { at: '2025-08', months: 4, parts: [1, 3, 0], sold: [0, 2, 0] },
   ]);
 }
+// parts bought for each job: the sale comes 3 days or less after a delivery
+{
+  const l = (rows: [string, string, number][]): any => ({ n: rows.length, material: rows.map(r => r[0]), date: rows.map(r => r[1]), qty: Float64Array.from(rows, r => r[2]) });
+  const r = (rows: [string, string, number][]): any => ({ n: rows.length, material: rows.map(x => x[0]), day: Int32Array.from(rows, x => parseDay(x[1])), qty: Float64Array.from(rows, x => x[2]) });
+  const got = r([['JOB', '2026-01-05', 1], ['JOB', '2026-02-05', 1], ['JOB', '2026-03-05', 1], ['SHELF', '2026-01-05', 9], ['FEW', '2026-01-05', 2], ['BACK', '2026-01-05', 3], ['BACK', '2026-02-10', -1]]);
+  const sold = l([['JOB', '2025-12-01', 1], ['JOB', '2026-01-08', 1], ['JOB', '2026-02-05', 1], ['JOB', '2026-03-06', 1], ['JOB', '2026-03-08', -1], ['SHELF', '2026-01-06', 1], ['SHELF', '2026-01-20', 1], ['SHELF', '2026-02-20', 1],
+    ['FEW', '2026-01-05', 1], ['FEW', '2026-01-06', 1], ['BACK', '2026-02-10', 1], ['BACK', '2026-02-11', 1], ['BACK', '2026-02-12', 1], ['NONE', '2026-02-12', 1]]);
+  assert.deepEqual([...jobParts(sold, got)], ['JOB']); assert.equal(jobParts(sold, null).size, 0);
+}
 // sales from old stock: the last receipt is more than 6 months before the sale, or there is none
 {
   const e = new Engine(highs), S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date'];
@@ -202,7 +212,8 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.equal(e.openOrders({ status: 'Old' }).total, 8); assert.equal(e.openCsv({ status: 'Late' }).trim().split('\n').length, v.late.lines + 1);
   const c = (k: string) => v.orders.columns.indexOf(k), rows = v.orders.data;
   assert.ok(v.order.parts > 0 && v.order.parts <= v.at_risk && v.at_risk <= v.fast); assert.equal(rows.length, v.order.parts);
-  assert.equal(e.orderCsv().trim().split('\n').length, v.order.parts + 1);
+  for (const r of rows) assert.ok(r[c('cut_qty')] <= r[c('order_qty')] && r[c('cut_qty')] >= 1);
+  assert.equal(rows.filter((r: any) => r[c('cut_qty')] < r[c('order_qty')]).length, v.order.large);
   for (const r of rows) assert.ok(r[c('order_qty')] > 0 && (r[c('on_hand')] === 0 ? /^Out of stock/.test(r[c('note')]) : r[c('days_left')] < r[c('delivery_days')]));
   assert.ok(Math.abs(rows.reduce((n: number, r: any) => n + r[c('order_cost')], 0) - v.order.cost) < 1e-6);
   const o: any = new Engine(highs); o.loadSupply([sup[0]]); assert.equal(o.supplyView().late.lines, 0); assert.equal(o.supplyView().at_risk, 0);
@@ -247,7 +258,7 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   const e = new Engine(highs); e.loadTables([T('s.csv', '', S, ...rows)]);
   e.loadSupply([T('st.xlsx', 'S', ST, ['OFTEN', 'x', '0', 'A', '30', '10'], ['USEFUL', 'x', '0', 'B', '0', '100'], ['RARE', 'x', '0', 'B', '0', '1'], ['DEAR', 'x', '9', 'B', '0', '5000'])]);
   assert.ok(!(e.run({ min_months: 3, usual_max_cost: 10000 }) as any).error);
-  assert.deepEqual((e.startList() as any).data.map((x: any) => [x[0], x[2], x[4] >= 4]), [['USEFUL', 3, true]]);
+  assert.deepEqual((e.startList() as any).data.map((x: any) => [x[0], x[2], x[3], x[5] >= 4]), [['USEFUL', 3, 3, true]]);
   assert.deepEqual((e.supplyView() as any).orders.data.map((x: any) => x[0]), ['OFTEN']);
 }
 console.log('supply checks passed.', JSON.stringify(r.supply.open), r.supply.notes.length, 'notes');
