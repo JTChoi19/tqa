@@ -7,8 +7,8 @@ import type { PlanT } from './recommend';
 import type { PartFacts } from './supply';
 import { cmpStr, modeStr, perStr } from './util';
 
-export interface DeadSettings { slow_months: number; dead_months: number; warn_months: number; drop_ratio: number; scrap_months: number; count_parts: number; new_months: number }
-export const DEAD_DEFAULTS: DeadSettings = { slow_months: 6, dead_months: 12, warn_months: 3, drop_ratio: 0.33, scrap_months: 24, count_parts: 300, new_months: 12 };
+export interface DeadSettings { slow_months: number; dead_months: number; warn_months: number; drop_ratio: number; scrap_months: number; new_months: number }
+export const DEAD_DEFAULTS: DeadSettings = { slow_months: 6, dead_months: 12, warn_months: 3, drop_ratio: 0.33, scrap_months: 24, new_months: 12 };
 
 export const STATUSES = ['Dead', 'Slow', 'No sales in data', 'At risk', 'New', 'Active'] as const;
 export const STATUS_HELP: Record<string, string> = {
@@ -194,17 +194,9 @@ export function deadSummary(d: DeadResult) {
     model_leaving_parts: st.filter(r => r.model_leaving).length,
     receipts: d.receipts,
     recent: d.receipts && H ? { parts: recent.length, units: sumBy(recent, r => r.recent_units), value: sumBy(recent, r => r.recent_value) } : null,
-    count: H ? countOf(d) : null,
     can_find_dead: d.months > d.settings.dead_months,
   };
 }
-
-/** The parts to count on the shelf first: the highest stock value in parts that do not sell. */
-export function countRows(d: DeadResult): DeadRow[] {
-  return d.rows.filter(r => stuck(r) && (r.on_hand ?? 0) > 0).sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || cmpStr(a.material, b.material))
-    .slice(0, Math.max(1, Math.round(d.settings.count_parts)));
-}
-function countOf(d: DeadResult) { const c = countRows(d); return { parts: c.length, value: sumBy(c, r => r.value) }; }
 
 /** The parts to decide on: dead, slow and unsold parts on the shelf, the largest value first. Every page shows the totals of this list. */
 export function clearRows(d: DeadResult): DeadRow[] {
