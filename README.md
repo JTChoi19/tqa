@@ -6,7 +6,9 @@ The planner reads Parts Retail Sales (PRS) data, puts parts into groups, forecas
 and uses a MILP to select the stock level for each part. The Stock decisions page gives the decisions:
 which parts to stop stocking, keep less of, keep more of, or start stocking. The Dead stock page lists
 the parts that do not sell, the pesos on the shelf, and what to do with each part. With goods receipts, it also shows when
-each part last came in and which recent purchases did not sell. A count sheet lists the parts to count first. The Customer retention
+each part last came in and which recent purchases did not sell. A count sheet lists the parts to count first.
+
+**Supply** shows the fast-moving parts that have no stock or can run out, the late deliveries, and the old open orders. The Customer retention
 page follows each vehicle (VIN) on the workshop lines: who comes back for the next PMS, and who is due, late
 or lost. It shows plates and models, not customer names. With an optional vehicle sales file, it also shows how
 many sold vehicles came for their first service. The Forecast check page compares the forecast with real sales
