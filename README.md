@@ -30,7 +30,7 @@ nothing to install for users.
 
 | Part | Folder | What it is |
 |---|---|---|
-| Website | `docs/` | The page (`index.html`), the planner engine (`engine.js`), the solver and the Excel reader (`vendor/`), and the fake demo data (`data/`). This folder is what GitHub Pages publishes. |
+| Website | `docs/` | The page (`index.html`), the planner engine (`engine.js`), the solver and the Excel reader (`vendor/`), the Noto Sans font files (`fonts/`, open licence in `OFL.txt`), and the fake demo data (`data/`). This folder is what GitHub Pages publishes. |
 | Engine source | `engine/` | TypeScript source of `engine.js`, the build script and the parity test. |
 
 ## Put the website on GitHub Pages
