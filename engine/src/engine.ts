@@ -36,10 +36,11 @@ export class Engine {
 
   get loaded() { return !!this.st.monthly; }
 
-  loadTables(tables: RawTable[]) {
+  loadTables(tables: RawTable[], demo = false) {
     // orders, receipts and stock files have part numbers and quantities too: do not count them as sales
     const sp = splitTables(tables);
     if (sp.supply.length && !sp.sales.length) return this.loadSupply(sp.supply);
+    if (this.supplyDemo !== demo) this.clearSupply(); // fake and real files do not mix
     tables = sp.sales;
     let d;
     try { d = buildFromTables(tables); } catch (e: any) { return { error: String(e.message || e) }; }
@@ -56,22 +57,27 @@ export class Engine {
   /** Purchase orders, goods receipts and the stock month file. They stay loaded when new sales files come in. */
   supplyFiles: SupplyFiles = new Map();
   supply: Supply | null = null;
-  loadSupply(tables: RawTable[]) {
+  supplyDemo = false;
+  loadSupply(tables: RawTable[], demo = false) {
+    const known = new Set(splitTables(tables).supply.map(t => t.file));
+    if (tables.length && !known.size) return { error: 'These files are not purchase orders, goods receipts or a stock month file. Check the column names.' };
+    if (this.supplyDemo !== demo) this.clearSupply();
+    this.supplyDemo = demo;
     const files = readSupply(tables, this.supplyFiles);
-    if (!files.size) return { error: 'These files are not purchase orders, goods receipts or a stock month file. Check the column names.' };
     this.supplyFiles = files;
     this.supply = joinSupply(files);
     const t = plannerStock(this.supply);
     if (t) this.st.stock = t as Stock;
-    return { source: 'supply', supply: supplyReport(files, this.supply), stock: t && this.st.monthly ? this.stockInfo() : null };
+    return { source: 'supply', ignored: [...new Set(tables.map(t => t.file))].filter(f => !known.has(f)), supply: supplyReport(files, this.supply), stock: t && this.st.monthly ? this.stockInfo() : null };
   }
   clearSupply() {
-    if (this.supply?.stock) this.st.stock = null;
-    this.supplyFiles = new Map(); this.supply = null;
+    this.st.stock = null; // also a stock file from the template
+    this.supplyFiles = new Map(); this.supply = null; this.supplyDemo = false;
     return { ok: true };
   }
 
   loadStock(text: string) {
+    if (!this.loaded) return { error: 'Load the sales files first. Then load the stock file.' };
     if (!text || !text.trim()) { this.st.stock = null; return { rows: 0 }; }
     const rows = parseCsv(text, false).map(r => r.map(c => (c == null || PANDAS_NA.has(c) ? null : c)));
     if (!rows.length) { this.st.stock = null; return { rows: 0 }; }
@@ -92,7 +98,12 @@ export class Engine {
       }
     }
     this.st.stock = { parts, cols } as Stock;
-    return { ...this.stockInfo(), columns: head.filter((_, i) => i !== mi) };
+    // the newest stock file is used: this one replaces a stock month file
+    if (this.supply?.stock) {
+      for (const [f, d] of this.supplyFiles) if (d.stock) this.supplyFiles.delete(f);
+      this.supply = joinSupply(this.supplyFiles);
+    }
+    return { ...this.stockInfo(), supply: this.supplyFiles.size ? supplyReport(this.supplyFiles, this.supply!) : null, columns: head.filter((_, i) => i !== mi) };
   }
   private stockInfo() {
     const { parts, cols } = this.st.stock as Stock, known = new Set(this.st.monthly.parts as string[]);

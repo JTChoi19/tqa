@@ -281,6 +281,7 @@ export function supplyReport(files: SupplyFiles, s: Supply): SupplyReport {
       if (hasUse && t.periods.reduce((a, p) => a + or0(p[i]), 0) <= 0) { stock.not_moving++; stock.not_moving_value += v; }
     }
   }
+  if (s.stock) notes.push({ level: 'info', text: 'The "now" figures in the plan use the stock on the day of the stock file. A part with no stock on that day counts as not ready, so "ready now" is lower than in normal use.' });
   notes.sort((a, b) => (a.level === b.level ? 0 : a.level === 'warn' ? -1 : 1));
   return { files: out, notes, has_stock: !!s.stock, as_of: Number.isNaN(s.as_of) ? '' : dayStr(s.as_of), open, match, stock };
 }

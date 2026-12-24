@@ -421,17 +421,29 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
         <li>Make sure that each file has the columns in the table below. The names can be different. The planner finds most names.</li>
       </ol>
       <div class="drop" id="dropSales"><p style="margin:0 0 10px">Drop sales files here, or</p><input type="file" id="fileSales" aria-labelledby="hSales" multiple accept=".xlsx,.xls,.csv"></div>
-      <h2 class="sec" id="hStock">2. Stock on hand (optional)</h2>
-      <p class="sub">Add this file to get an order list for this month, a list of parts to clear out, and the pesos in dead stock.</p>
-      <div class="drop" id="dropStock"><input type="file" id="fileStock" aria-labelledby="hStock" accept=".csv"></div>
+      <h2 class="sec" id="hStock">2. Stock, orders and receipts (optional)</h2>
+      <p class="sub">Load these files as SAP exports them. The planner finds the type of each file from its column names. You can load all of them at the same time.</p>
+      <ul class="steps">
+        <li><b>Stock month:</b> gives the order list for this month, the parts to clear out, and the pesos in dead stock.</li>
+        <li><b>Purchase orders:</b> shows the units that are on order. Order lines that are open for more than 90 days are not counted.</li>
+        <li><b>Goods receipts:</b> the planner compares them with the orders and shows the months that are missing.</li>
+      </ul>
+      <div class="drop" id="dropStock"><p style="margin:0 0 10px">Drop stock, order and receipt files here, or</p><input type="file" id="fileStock" aria-labelledby="hStock" multiple accept=".xlsx,.xls,.csv"></div>
+      <p class="note">If you do not have the SAP stock file, use the stock file template.</p>
       <div class="row"><button type="button" class="btn sec" id="dlTpl" hidden>Download stock file template</button><button type="button" class="btn sec" id="copyTpl">Copy stock file template</button><span class="note" id="tplNote" role="status"></span></div>
       <h2 class="sec" id="hVeh">3. Vehicle sales (optional)</h2>
       <p class="sub">Add the dealer wholesale report or the vehicle releases file (CSV or Excel). The Customer retention page then shows how many sold vehicles came for their first service. The file needs a Frame # (VIN) or a CS No. column, and a date.</p>
       <div class="drop" id="dropVeh"><input type="file" id="fileVeh" aria-labelledby="hVeh" multiple accept=".xlsx,.xls,.csv"></div>
       <h2 class="sec">4. Or try the demo data</h2>
       <p class="sub">The demo data is fake. It has 190 invented parts (DEMO-0001 to DEMO-0190) and 18 months of invented sales. Some parts stopped selling, so the Dead stock page has examples. It also has 400 invented vehicles with PMS visits for the Customer retention page. Use it to see how the planner works.</p>
-      <div class="row"><button type="button" class="btn sec" id="useDemo">Try the demo sales data</button><button type="button" class="btn sec" id="useDemoStock">Add the demo stock file</button><button type="button" class="btn sec" id="useDemoVeh">Add the demo vehicle sales file</button></div>
+      <div class="row"><button type="button" class="btn sec" id="useDemo">Try the demo sales data</button><button type="button" class="btn sec" id="useDemoStock">Add the demo stock file</button><button type="button" class="btn sec" id="useDemoSupply">Add the demo orders, receipts and stock</button><button type="button" class="btn sec" id="useDemoVeh">Add the demo vehicle sales file</button></div>
       <div id="loadMsg"></div>
+      <div id="supBox" hidden>
+        <h2 class="sec">Stock, orders and receipts: what the planner found</h2>
+        <div class="scroll"><table class="stack" id="supTab"></table></div>
+        <div id="supNotes"></div>
+        <div class="row"><button type="button" class="btn sec" id="supClear">Remove these files</button></div>
+      </div>
       <div id="flagBox" hidden>
         <h2 class="sec">Data check</h2>
         <p class="sub">Things in the sales data to look at. "Check" items can change the results. Fix them in the export if you can, then load the files again.</p>
@@ -457,7 +469,13 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
         <tr><td>Vehicle sales file (optional)</td><td>No</td><td>Frame # or VIN, CS No., ReleaseDate or VSI Date, CarModelName or Model Description, PaymentModeName</td></tr>
         <tr><td>VIN, plate, KM reading, job description</td><td>No</td><td>VIN, Lic. Plate No., KM Reading, Job Description. For the Customer retention page.</td></tr>
       </tbody></table></div>
-      <h3 style="margin-top:18px">Stock file columns</h3>
+      <h3 style="margin-top:18px">Stock, order and receipt files</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th scope="col">File</th><th scope="col">Necessary columns</th><th scope="col">Also used</th></tr></thead><tbody>
+        <tr><td>Stock month</td><td>Material, Available Quantity, MAP</td><td>Description, Matl Group, Movement Code, Period 1 to Period 6</td></tr>
+        <tr><td>Purchase orders</td><td>Purchasing Document, Document Date, Material, Order Quantity, Still to be delivered (qty)</td><td>Net price, Deletion Indicator, Purchasing Doc. Type, Vendor</td></tr>
+        <tr><td>Goods receipts</td><td>Material Document, Posting Date, Material, Qty in Un. of Entry, Purchase Order</td><td>Movement Type, Amount in LC, Supplier</td></tr>
+      </tbody></table></div>
+      <h3 style="margin-top:18px">Stock file template columns</h3>
       <p class="note"><code>material</code> (necessary), <code>on_hand</code>, <code>on_order</code>, <code>lead_time</code> (months), <code>critical</code> (TRUE/FALSE), <code>pack_size</code>, <code>salvage_value</code>, <code>unit_cost</code>.</p>
     </div>
   </div>
@@ -980,6 +998,29 @@ function renderFlags(){const f=FLAGS;if(!f)return;$('flagBox').hidden=false;
   $('spikeBox').hidden=!f.spikes.length;
   $('spikeTab').innerHTML=`<thead><tr><th scope="col">Part number</th><th scope="col">Name</th><th scope="col">Month</th><th scope="col">Units</th><th scope="col">Normal month</th><th scope="col">Times normal</th><th scope="col">Who bought</th></tr></thead><tbody>${f.spikes.slice(0,100).map(x=>`<tr><td style="white-space:nowrap">${esc(x.material)}</td><td>${esc(x.description)}</td><td>${esc(x.month)}</td><td class="n"><b>${int(x.units)}</b></td><td class="n">${int(x.normal)}</td><td class="n">${(x.times).toFixed(1)}</td><td>${esc(x.customer)}</td></tr>`).join('')}</tbody>`}
 
+/* ----------- stock, orders and receipts ----------- */
+let SUPPLY=null;
+function renderSupply(s){SUPPLY=s||null;$('supBox').hidden=!s;if(!s)return;
+  $('supTab').innerHTML=`<thead><tr><th scope="col">Data</th><th scope="col">Files</th><th scope="col">Lines</th><th scope="col">Parts</th><th scope="col">Dates</th></tr></thead><tbody>${s.files.map(f=>`<tr><td>${esc(f.label)}</td><td>${esc(f.files.join(', '))}</td><td class="n">${int(f.lines)}</td><td class="n">${int(f.parts)}</td><td>${f.from?`${esc(f.from)} to ${esc(f.to)}`:'One day'}</td></tr>`).join('')}</tbody>`;
+  const facts=[];
+  if(s.stock)facts.push(`<b>${pesoM(s.stock.value)} of stock</b>${int(s.stock.with_stock)} parts are on the shelf. ${int(s.stock.not_moving)} of them (${pesoM(s.stock.not_moving_value)}) had no use in the last 6 months.`);
+  if(s.open)facts.push(`<b>${plural(s.open.recent_lines,'order line')} on the way</b>The value is ${pesoM(s.open.recent_value)}. ${s.stock?'The order list counts these units.':'Load a stock month file to use these units in the order list.'}`);
+  if(s.match&&s.match.in_receipts)facts.push(`<b>Orders and receipts agree for ${pct(s.match.qty_agrees/s.match.in_receipts)}</b>The planner compared the units on ${int(s.match.in_receipts)} order lines that have a receipt.`);
+  $('supNotes').innerHTML=s.notes.filter(n=>n.level==='warn').map(n=>`<div class="flag check"><b>Check</b>${esc(n.text)}</div>`).join('')+facts.map(t=>`<div class="flag">${t}</div>`).join('')+
+    (s.notes.some(n=>n.level!=='warn')?`<details><summary>What the planner did not use, and other notes</summary><ul>${s.notes.filter(n=>n.level!=='warn').map(n=>`<li>${esc(n.text)}</li>`).join('')}</ul></details>`:'')}
+/* The message after stock, order or receipt files are read. */
+function supplyMsg(r,demo){const ig=(r.ignored||[]).length?` These files were not read, because their columns do not fit: ${esc(r.ignored.join(', '))}.`:'';
+  const st=r.stock?` Stock: ${int(r.stock.rows)} parts. ${int(r.stock.matched)} match the sales data. ${int(r.stock.unmatched)} have no sales in the data.`:'';
+  const what=r.source==='template'?'The stock file is loaded.':demo?'The demo orders, receipts and stock are loaded. They are fake data.':'The files are loaded.';
+  loadMsg(what+st+ig+(window.CAPS?'':' Load the sales files to make the plan.'),true)}
+async function supplyDone(r,demo){if(!r)return;if(r.error){loadMsg(esc(r.error));return}
+  renderSupply(r.supply);if(window.CAPS&&r.stock){if(!(await runAll()))return;renderReady(window.CAPS)}supplyMsg(r,demo)}
+async function loadSupply(files){if(!files.length||!LIVE)return;
+  const data=[];for(const f of files)data.push({name:f.name,data:await f.arrayBuffer()});
+  busy(true,'Reading files…');let r=null;
+  try{r=await ask('load_supply',[data],data.map(d=>d.data))}catch(e){console.error(e);fault(e)}finally{busy(false)}
+  await supplyDone(r)}
+
 /* ----------- parts for coming PMS visits ----------- */
 let PMS=null;
 const pmsSettings=()=>({horizon:+applied('p_horizon')});
@@ -1033,6 +1074,7 @@ function renderReady(caps,src){
     [caps.has_cost,'Use real part costs',caps.has_cost?'':'No cost column. All parts use the same cost.'],
     [caps.has_customer,'Weight fleet customers',caps.has_customer?'':'No customer column.'],
     [!!RUN?.has_stock,'Order list and clear-out list',RUN?.has_stock?'':'Load stock on hand.'],
+    [!!SUPPLY?.open,'Count the units on order',SUPPLY?.open?(SUPPLY.has_stock?'':'Also needs the stock month file.'):'Load purchase orders (optional).'],
     [caps.months>=6,'Find slow and dead stock',caps.months>12?'':caps.months>=6?'Dead stock needs more than 12 months.':'Needs 6 months or more.'],
     [!!RUN?.has_stock,'Pesos in dead stock',RUN?.has_stock?'':'Load stock on hand.'],
     [caps.has_vehicle,'Find parts for models that leave the fleet',caps.has_vehicle?'':'No vehicle model column.'],
@@ -1110,7 +1152,7 @@ async function renderHow(run){
   svgScatter('figScatter',a.points);
 }
 
-const LOCKED='#load input[type=file],#useDemo,#useDemoStock,#useDemoVeh,#emptyDemo,#apply,#runBt';
+const LOCKED='#load input[type=file],#useDemo,#useDemoStock,#useDemoSupply,#useDemoVeh,#emptyDemo,#apply,#runBt';
 function boot(){
   renderReady(null);
   document.querySelectorAll(LOCKED).forEach(b=>b.disabled=true);
@@ -1210,6 +1252,8 @@ async function loadSales(files){
   try{r=await ask('load_upload',[data],data.map(d=>d.data))}catch(e){console.error(e);fault(e)}finally{busy(false)}
   if(!r)return;
   if(r.error){loadMsg(esc(r.error));return}
+  if(r.source==='supply'){await supplyDone(r);return}
+  renderSupply(r.supply);
   SOURCE='upload';DATA_END=r.audit.months.at(-1);FCLAST=null;FCC=null;$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent=`Data: ${files.length} file(s), ${r.audit.months[0]} to ${r.audit.months.at(-1)}`;
   $('audit').innerHTML=auditHtml(r.audit);
   loadMsg(`Loaded ${int(r.audit.clean_lines)} sales lines for ${int(r.audit.parts)} parts, ${r.caps.months} months. The decisions are updated.`,true);
@@ -1218,20 +1262,21 @@ async function loadSales(files){
 /* Clear the field after reading, so the same file can be loaded again. */
 const take=e=>{const f=[...e.target.files];e.target.value='';return f};
 $('fileSales').onchange=e=>loadSales(take(e));
-$('fileStock').onchange=async e=>{const f=take(e)[0];if(!f||!LIVE)return;const r=await call('load_stock',await f.text());if(!r)return;
-  if(r.error){loadMsg(esc(r.error));return}
-  loadMsg(`Stock file: ${int(r.rows)} parts. ${int(r.matched)} match the sales data. ${int(r.unmatched)} have no sales in the data.`,true);await runAll();renderReady(window.CAPS)};
+$('fileStock').onchange=e=>loadSupply(take(e));
+$('supClear').onclick=async()=>{const had=!!RUN?.has_stock;if(!(await call('clear_supply')))return;renderSupply(null);
+  if(had&&window.CAPS){await runAll();renderReady(window.CAPS)}loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('fileStock').focus()};
 for(const [z,inp] of [['dropSales','fileSales'],['dropStock','fileStock'],['dropVeh','fileVeh']]){const d=$(z);
   d.ondragover=e=>{e.preventDefault();d.classList.add('hot')};d.ondragleave=()=>d.classList.remove('hot');
-  d.ondrop=e=>{e.preventDefault();d.classList.remove('hot');if(inp==='fileSales')loadSales([...e.dataTransfer.files]);else if(inp==='fileVeh')loadVeh([...e.dataTransfer.files]);else{const dt=new DataTransfer();dt.items.add(e.dataTransfer.files[0]);$(inp).files=dt.files;$(inp).onchange({target:$(inp)})}}}
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('hot');if(inp==='fileSales')loadSales([...e.dataTransfer.files]);else if(inp==='fileVeh')loadVeh([...e.dataTransfer.files]);else loadSupply([...e.dataTransfer.files])}}
 async function loadDemo(){const r=await call('load_demo');if(!r)return false;if(r.error){loadMsg(esc(r.error));return false}
-  SOURCE='demo';DATA_END=r.audit.months.at(-1);FCLAST=null;FCC=null;$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent='Data: fake demo, Jan 2024 to Jun 2025';$('audit').innerHTML=auditHtml(r.audit);
+  renderSupply(r.supply);SOURCE='demo';DATA_END=r.audit.months.at(-1);FCLAST=null;FCC=null;$('dataChip').classList.add('on');window.CAPS=r.caps;$('dataChip').querySelector('span').textContent='Data: fake demo, Jan 2024 to Jun 2025';$('audit').innerHTML=auditHtml(r.audit);
   await runAll();renderReady(r.caps);loadMsg('The demo data is loaded. It is fake data. The decisions are updated.',true);return true}
 $('useDemo').onclick=loadDemo;
 $('emptyDemo').onclick=async()=>{if(await loadDemo())go('decisions',true)};
 $('emptyLoad').onclick=()=>go('load',true);
-$('useDemoStock').onclick=async()=>{if(SOURCE!=='demo'&&!(await loadDemo()))return;const r=await call('load_demo_stock');if(!r||r.error)return;
+$('useDemoStock').onclick=async()=>{if(SOURCE!=='demo'&&!(await loadDemo()))return;const r=await call('load_demo_stock');if(!r||r.error)return;renderSupply(r.supply);
   await runAll();renderReady(window.CAPS);loadMsg(`The demo stock file is loaded: ${int(r.rows)} fake parts. The decisions now include an order list.`,true)};
+$('useDemoSupply').onclick=async()=>{if(SOURCE!=='demo'&&!(await loadDemo()))return;await supplyDone(await call('load_demo_supply'),true)};
 const TPL='material,on_hand,on_order,lead_time,critical,pack_size,salvage_value,unit_cost\nDEMO-0001,35,10,1,FALSE,1,,\nDEMO-0002,120,0,1,TRUE,1,,\n';
 const copy=async(t,el,msg)=>{try{await navigator.clipboard.writeText(t);$(el).textContent=msg}catch(e){$(el).textContent='The browser blocked the copy.'}};
 $('copyTpl').onclick=()=>copy(TPL,'tplNote','Template copied. Paste it into Excel, add your parts, and save as CSV.');

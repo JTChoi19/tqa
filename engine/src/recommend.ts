@@ -56,6 +56,9 @@ export interface PlanT {
   months_cover: number; cur_fill: number; cur_OH: number; cur_cost: number;
 }
 
+const MAX_COVER = 12;
+const unitRule = (u: number) => `Keep about ${fmtG(Math.ceil(u))} unit${Math.ceil(u) !== 1 ? 's' : ''} of each part on the shelf. `;
+
 export function build(t: PlanT[], reviewMonths: number, hasStock: boolean) {
   let wS = 0, wNow = 0, wRec = 0;
   for (const r of t) { const w = Math.max(r.mu, 0); wS += w; wNow += w * r.cur_fill; wRec += w * r.fill_rate; }
@@ -81,7 +84,8 @@ export function build(t: PlanT[], reviewMonths: number, hasStock: boolean) {
       rule = 'Do not keep these parts in stock. Order a part when a customer asks for it. ' +
         `Exception: keep stock of the ${commas(stocked.length)} parts that the list shows.`;
     } else {
-      rule = `Keep about ${fixed(cover, 1)} months of expected sales on the shelf. ` +
+      // when the forecast is almost zero, months of sales is a very large number with no meaning: give units
+      rule = (cover <= MAX_COVER ? `Keep about ${fixed(cover, 1)} months of expected sales on the shelf. ` : unitRule(median(stocked.map(r => r.S)))) +
         `Check the stock and order every ${fmtG(reviewMonths)} month${reviewMonths !== 1 ? 's' : ''}.`;
       if (share < 0.9) rule += ` Do not keep the other ${commas(g.length - stocked.length)} parts. Order them when a customer asks.`;
     }

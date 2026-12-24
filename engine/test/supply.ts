@@ -60,6 +60,7 @@ assert.equal(splitTables([sales, demo('demo_vehicle_sales.csv'), demo('demo_stoc
 const highs = await loadHighs(), plan = (e: Engine) => JSON.stringify((e.run({}) as any).headline);
 const E = new Engine(highs); E.loadTables([sales]); const base = plan(E);
 const r: any = E.loadSupply(sup);
+assert.deepEqual(r.ignored, []);
 assert.equal(r.supply.match.in_receipts, r.supply.match.qty_agrees); assert.ok(r.supply.open.stale_lines >= 8); assert.equal(r.stock.rows, 190);
 const withStock = plan(E); assert.notEqual(withStock, base);
 E.loadTables([sales]); assert.equal(plan(E), withStock, 'the supply files stay when sales are loaded again');
@@ -67,4 +68,14 @@ E.clearSupply(); assert.equal(plan(E), base);
 const E2 = new Engine(highs); E2.loadTables([sales, ...sup]); assert.equal(plan(E2), withStock, 'all files in one upload');
 const E3 = new Engine(highs); assert.equal((E3.loadTables(sup) as any).source, 'supply'); E3.loadTables([sales]); assert.equal(plan(E3), withStock, 'supply files first');
 assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
+// fake and real files do not mix, unknown files are named, and the newest stock file is used
+{
+  const e = new Engine(highs); e.loadTables([sales], true); e.loadSupply(sup, true);
+  const u: any = e.loadTables([sales]); assert.equal(u.supply, undefined); assert.equal(plan(e), base);
+  const x: any = e.loadSupply([...sup, demo('demo_vehicle_sales.csv')]); assert.deepEqual(x.ignored, ['demo_vehicle_sales.csv']);
+  const csv: any = e.loadStock(readFileSync(new URL('../../demo/demo_stock.csv', import.meta.url), 'utf8'));
+  assert.equal(csv.supply.has_stock, false); assert.equal(csv.supply.files.length, 2);
+  assert.ok((new Engine(highs).loadStock('material,on_hand\nA,1') as any).error);
+  for (const g of (e.run({}) as any).rules) { const m = g.rule.match(/about ([\d.]+) months/); assert.ok(!m || +m[1] <= 12, g.rule); }
+}
 console.log('supply checks passed.', JSON.stringify(r.supply.open), r.supply.notes.length, 'notes');
