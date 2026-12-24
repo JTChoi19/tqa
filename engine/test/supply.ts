@@ -235,6 +235,13 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.ok(off.S.USEFUL.S < 4 && on.r.rule.on && !off.r.rule.on); assert.equal(on.S.OFTEN.S, Math.max(off.S.OFTEN.S, 30));
   assert.ok(on.S.USEFUL.OH > off.S.USEFUL.OH && on.S.USEFUL.fill_rate >= off.S.USEFUL.fill_rate); assert.match(on.S.USEFUL.reason, /one usual order/);
   assert.ok(plan({ min_months: 3, usual_max_cost: 20000 }).S.DEAR.S >= 4);
+  // a new part that sells often is not rare: the requests count, not only the months
+  const rare = rows.length;
+  for (let k = 0; k < 6; k++) sell('NEW', 2, 50, [23]);
+  const keep = plan({ min_months: 3, usual_max_cost: 10000, min_requests: 6 }).S;
+  assert.ok(keep.NEW.S >= 2); assert.equal(keep.RARE.S, 0);
+  assert.equal(plan({ min_months: 3, usual_max_cost: 10000, min_requests: 7 }).S.NEW.S, 0);
+  rows.length = rare;
   // an empty shelf: the part goes to the second list, not to "Order now", and the rare part to neither
   const e = new Engine(highs); e.loadTables([T('s.csv', '', S, ...rows)]);
   e.loadSupply([T('st.xlsx', 'S', ST, ['OFTEN', 'x', '0', 'A', '30', '10'], ['USEFUL', 'x', '0', 'B', '0', '100'], ['RARE', 'x', '0', 'B', '0', '1'], ['DEAR', 'x', '9', 'B', '0', '5000'])]);

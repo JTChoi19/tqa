@@ -207,13 +207,13 @@ export class Engine {
     }
     const cur = evaluateLevels(candAll, N, level);
     // the rule for parts that rarely sell: skip them, and keep one usual order of the parts that sell in more months
-    const rule = { min_months: n >= RULE_MIN_DATA ? Number(s.min_months) || 0 : 0, usual_max_cost: Number(s.usual_max_cost) || 0 };
+    const rule = { min_months: n >= RULE_MIN_DATA ? Number(s.min_months) || 0 : 0, usual_max_cost: Number(s.usual_max_cost) || 0, min_requests: Number(s.min_requests) || 0 };
     const usual = rule.min_months ? usualOrders(ST.lines, M.periods[n - 1]) : null;
     const levels = new Float64Array(N), effect: RuleEffect[] = new Array(N).fill(null);
     for (const row of res.plan!) {
-      const i = cand.part[row.cand], q = mIdx.get(inp.parts[i]);
+      const i = cand.part[row.cand], q = mIdx.get(inp.parts[i]), u = usual?.get(inp.parts[i]);
       const x = q === undefined ? { S: cand.S[row.cand], effect: null }
-        : ruleLevel(cand.S[row.cand], S.demand_months[q], usual?.get(inp.parts[i]) ?? 0, inp.unit_cost[i], inp.pack_size ? or0(inp.pack_size[i]) : 0, !!inp.critical?.[i], rule);
+        : ruleLevel(cand.S[row.cand], S.demand_months[q], u?.requests ?? 0, u?.usual ?? 0, inp.unit_cost[i], inp.pack_size ? or0(inp.pack_size[i]) : 0, !!inp.critical?.[i], rule);
       levels[i] = x.S; effect[i] = x.effect;
     }
     const nearest = evaluateLevels(candAll, N, i => levels[i]);
