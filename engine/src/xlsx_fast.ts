@@ -3,6 +3,30 @@
 // It uses the browser's own unzip (DecompressionStream). It does not read other formats (.xls, .xlsb, .ods).
 import type { RawTable } from './pipeline';
 
+// Limits, far above any real export, so that a damaged or hostile file stops with a message and does not fill the memory.
+const MAX_BYTES = 400e6;  // unzipped size of one part of the file
+const MAX_CELLS = 10e6;   // cells with a value in one sheet
+const MAX_GRID = 50e6;    // rows x columns of one sheet (a full-length sheet with 45 columns fits)
+const MAX_ROWS = 1048576, MAX_COLS = 16384; // Excel's own limits
+const damaged = () => new Error('the file is damaged');
+const tooLarge = () => new Error('a sheet is too large');
+
+/** indexOf for text that must be there. Without it, a file that stops in the middle would make the loops below run for ever. */
+function find(x: string, s: string, from: number): number {
+  const i = x.indexOf(s, from);
+  if (i < 0) throw damaged();
+  return i;
+}
+/** All <name ...> tags. A search with indexOf stays fast on any text; a regular expression can become very slow. */
+function* tags(x: string, name: string): Generator<string> {
+  for (let i = x.indexOf('<' + name); i >= 0; i = x.indexOf('<' + name, i + 1)) {
+    if (/\w/.test(x[i + name.length + 1] ?? '')) continue; // <sheets>, not <sheet>
+    const gt = find(x, '>', i);
+    yield x.slice(i, gt + 1);
+    i = gt;
+  }
+}
+
 type Entry = { name: string; method: number; csize: number; offset: number };
 
 function zipEntries(b: Uint8Array): Map<string, Entry> {
@@ -36,7 +60,19 @@ async function unzip(b: Uint8Array, e: Entry): Promise<string> {
   if (e.method === 0) return new TextDecoder().decode(data);
   if (e.method !== 8) throw new Error('unsupported zip compression');
   const ds = new (globalThis as any).DecompressionStream('deflate-raw');
-  const buf = await new Response(new Blob([data as unknown as BlobPart]).stream().pipeThrough(ds)).arrayBuffer();
+  const rd = new Blob([data as unknown as BlobPart]).stream().pipeThrough(ds).getReader() as ReadableStreamDefaultReader<Uint8Array>;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BYTES) { rd.cancel().catch(() => {}); throw tooLarge(); }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(size);
+  let p = 0;
+  for (const c of chunks) { buf.set(c, p); p += c.byteLength; }
   return new TextDecoder().decode(buf);
 }
 
@@ -55,9 +91,9 @@ function tText(x: string): string {
     if (a < 0) break;
     const c = x.charCodeAt(a + 2);
     if (c !== 62 && c !== 32) { i = a + 2; continue; } // <t> or <t ...>, not <tag>
-    const gt = x.indexOf('>', a);
+    const gt = find(x, '>', a);
     if (x.charCodeAt(gt - 1) === 47) { i = gt + 1; continue; } // <t/>
-    const z = x.indexOf('</t>', gt);
+    const z = find(x, '</t>', gt);
     out += x.slice(gt + 1, z);
     i = z + 4;
   }
@@ -81,6 +117,7 @@ const BUILTIN: Record<number, string> = {
 };
 type Fmt = { date: boolean; dec: number; pct: boolean; general: boolean; text: boolean; zeroDash: boolean };
 function compile(code: string): Fmt {
+  if (code.length > 255) code = 'General'; // longer than Excel allows
   const sec = code.split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/);
   const first = sec[0].replace(/"[^"]*"|\\.|\[[^\]]*\]|_.|\*./g, '');
   const general = /^general$/i.test(first.trim()) || code === '';
@@ -141,10 +178,13 @@ function parseSheet(x: string, sst: string[], fmts: Fmt[], date1904: boolean): (
   let minC = Infinity, maxC = -1, minR = Infinity, maxR = -1;
   const dim = x.match(/<dimension ref="([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?"/);
   if (dim) { minC = colIndex(dim[1]); minR = +dim[2] - 1; maxC = dim[3] ? colIndex(dim[3]) : minC; maxR = dim[4] ? +dim[4] - 1 : minR; }
+  // the size that the file states can be wrong: when it is too large, use the cells
+  if (!((maxR - minR + 1) * (maxC - minC + 1) <= MAX_GRID)) { minC = minR = Infinity; maxC = maxR = -1; }
   const cells: [number, number, string][] = [];
   let i = x.indexOf('<sheetData');
   if (i < 0) return rows;
-  const end = x.indexOf('</sheetData>', i);
+  if (x[find(x, '>', i) - 1] === '/') return rows; // <sheetData/>: an empty sheet
+  const end = find(x, '</sheetData>', i);
   let r = -1, cNext = 0;
   while (i < end) {
     const lt = x.indexOf('<', i + 1);
@@ -152,21 +192,23 @@ function parseSheet(x: string, sst: string[], fmts: Fmt[], date1904: boolean): (
     i = lt;
     const ch = x.charCodeAt(lt + 1);
     if (ch === 114 && x.charCodeAt(lt + 2) === 111) { // <row
-      const gt = x.indexOf('>', lt);
+      const gt = find(x, '>', lt);
       const rr = attr(x.slice(lt, gt), 'r');
       r = rr ? +rr - 1 : r + 1;
+      if (!(r >= 0 && r < MAX_ROWS)) throw damaged();
       cNext = 0;
       i = gt;
       continue;
     }
     if (ch !== 99 || (x.charCodeAt(lt + 2) !== 32 && x.charCodeAt(lt + 2) !== 62 && x.charCodeAt(lt + 2) !== 47)) continue; // <c
-    const gt = x.indexOf('>', lt);
+    const gt = find(x, '>', lt);
     const tag = x.slice(lt, gt);
     const ref = attr(tag, 'r');
     const c = ref ? colIndex(ref) : cNext;
+    if (!(r >= 0 && c >= 0 && c < MAX_COLS)) throw damaged();
     cNext = c + 1;
     if (x.charCodeAt(gt - 1) === 47) { i = gt; continue; } // <c .../> empty
-    const close = x.indexOf('</c>', gt);
+    const close = find(x, '</c>', gt);
     const body = x.slice(gt + 1, close);
     i = close + 3;
     const t = attr(tag, 't') || 'n';
@@ -175,9 +217,9 @@ function parseSheet(x: string, sst: string[], fmts: Fmt[], date1904: boolean): (
     else {
       const va = body.indexOf('<v');
       if (va < 0) continue;
-      const vgt = body.indexOf('>', va);
+      const vgt = find(body, '>', va);
       if (body.charCodeAt(vgt - 1) === 47) continue;
-      const raw = body.slice(vgt + 1, body.indexOf('</v>', vgt));
+      const raw = body.slice(vgt + 1, find(body, '</v>', vgt));
       if (t === 's') text = sst[+raw] ?? '';
       else if (t === 'str') text = unxml(raw);
       else if (t === 'b') text = raw === '1' || raw === 'true' ? 'TRUE' : 'FALSE';
@@ -192,6 +234,7 @@ function parseSheet(x: string, sst: string[], fmts: Fmt[], date1904: boolean): (
     }
     if (text === '') continue; // empty text is a blank cell for the planner (CSV "" -> NaN)
     cells.push([r, c, text]);
+    if (cells.length > MAX_CELLS) throw tooLarge();
     if (c < minC) minC = c;
     if (c > maxC) maxC = c;
     if (r < minR) minR = r;
@@ -199,6 +242,7 @@ function parseSheet(x: string, sst: string[], fmts: Fmt[], date1904: boolean): (
   }
   if (!cells.length) return rows;
   const W = maxC - minC + 1;
+  if (W * (maxR - minR + 1) > MAX_GRID) throw tooLarge();
   for (let k = minR; k <= maxR; k++) rows.push(new Array(W).fill(null));
   for (const [rr, cc, tx] of cells) rows[rr - minR][cc - minC] = tx;
   return rows;
@@ -213,14 +257,14 @@ export async function readXlsx(file: string, data: ArrayBuffer, progress?: (t: s
   if (!wbx) throw new Error('no workbook part');
   const rels = (await get('xl/_rels/workbook.xml.rels')) || '';
   const relMap = new Map<string, string>();
-  for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
-    const id = attr(m[0], 'Id'), tg = attr(m[0], 'Target');
+  for (const m of tags(rels, 'Relationship')) {
+    const id = attr(m, 'Id'), tg = attr(m, 'Target');
     if (id && tg) relMap.set(id, tg.startsWith('/') ? tg.slice(1) : 'xl/' + tg.replace(/^\.\//, ''));
   }
-  const date1904 = /<workbookPr\b[^>]*date1904="(1|true)"/.test(wbx);
+  const date1904 = [...tags(wbx, 'workbookPr')].some(m => /date1904="(1|true)"/.test(m));
   const sheets: { name: string; path: string }[] = [];
-  for (const m of wbx.matchAll(/<sheet\b[^>]*>/g)) {
-    const name = unxml(attr(m[0], 'name') || ''), rid = attr(m[0], 'r:id');
+  for (const m of tags(wbx, 'sheet')) {
+    const name = unxml(attr(m, 'name') || ''), rid = attr(m, 'r:id');
     const path = rid ? relMap.get(rid) : undefined;
     if (path) sheets.push({ name, path });
   }
@@ -232,21 +276,25 @@ export async function readXlsx(file: string, data: ArrayBuffer, progress?: (t: s
   for (;;) {
     const a = sstx.indexOf('<si', i);
     if (a < 0) break;
-    const gt = sstx.indexOf('>', a);
+    const gt = find(sstx, '>', a);
     if (sstx.charCodeAt(gt - 1) === 47) { sst.push(''); i = gt + 1; continue; }
-    const z2 = sstx.indexOf('</si>', gt);
+    const z2 = find(sstx, '</si>', gt);
     let s = sstx.slice(gt + 1, z2);
-    s = s.replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''); // phonetic runs are not shown
+    if (s.includes('<rPh')) { // phonetic runs are not shown
+      let shown = '', p = 0;
+      for (let h; (h = s.indexOf('<rPh', p)) >= 0; p = find(s, '</rPh>', h) + 6) shown += s.slice(p, h);
+      s = shown + s.slice(p);
+    }
     sst.push(tText(s));
     i = z2 + 5;
   }
   const sty = (await get('xl/styles.xml')) || '';
   const codes = new Map<number, string>();
-  for (const m of sty.matchAll(/<numFmt\b[^>]*>/g)) codes.set(+(attr(m[0], 'numFmtId') || 0), unxml(attr(m[0], 'formatCode') || ''));
+  for (const m of tags(sty, 'numFmt')) codes.set(+(attr(m, 'numFmtId') || 0), unxml(attr(m, 'formatCode') || ''));
   const fmts: Fmt[] = [];
-  const xfs = sty.match(/<cellXfs\b[\s\S]*?<\/cellXfs>/);
-  if (xfs) for (const m of xfs[0].matchAll(/<xf\b[^>]*>/g)) {
-    const id = +(attr(m[0], 'numFmtId') || 0);
+  const xf0 = sty.indexOf('<cellXfs');
+  if (xf0 >= 0) for (const m of tags(sty.slice(xf0, find(sty, '</cellXfs>', xf0)), 'xf')) {
+    const id = +(attr(m, 'numFmtId') || 0);
     fmts.push(compile(codes.get(id) ?? BUILTIN[id] ?? 'General'));
   }
   if (!fmts.length) fmts.push(compile('General'));

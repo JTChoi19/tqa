@@ -634,7 +634,9 @@ $('cReset').onclick=()=>{const n=Object.keys(DECIDED).length;if(!n){$('clearCopy
   if($('cReset').dataset.sure!=='1'){$('cReset').dataset.sure='1';$('cReset').textContent=`Select again to delete ${plural(n,'decision')}`;return}
   DECIDED={};renderClearList();decided();sureOff();$('clearCopyNote').textContent='The decisions are deleted.'};
 const sureOff=()=>{$('cReset').dataset.sure='';$('cReset').textContent='Delete all decisions'};$('cReset').onblur=sureOff;
-const csvCell=v=>{let s=v==null?'':String(v);if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
+/* Text from a file that starts like a formula gets an apostrophe, so Excel shows it as text. The same rule is in engine/src/util.ts. */
+const noFormula=s=>/^\s*[=+\-@]|^[\t\r\n]/.test(s)?"'"+s:s;
+const csvCell=v=>{const s=v==null?'':typeof v==='string'?noFormula(v):String(v);return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
 const clearCsv=()=>[['material','description','units','value','last_sale_month','last_receipt_month','suggested_action','decision','reason_to_keep','units_in_sap','units_counted'],
   ...CLEAR.map(r=>[r.m,r.name,r.units,r.value==null?'':Math.round(r.value*100)/100,r.sale,r.got,r.way,DECIDED[r.m]?.a||'',DECIDED[r.m]?.why||'',r.hand,clearCount(r)?.n??''])].map(r=>r.map(csvCell).join(',')).join('\n')+'\n';
 /* The sheet lists each decided part. The small parts are one line, because the CSV file has them. */
@@ -728,7 +730,7 @@ const stopCsv=()=>[['material','description','units_received_and_not_sold','valu
 const startCsv=()=>{const k=['material','description','months_with_sales','on_hand','order_qty','unit_cost','order_cost'];return [k,...LISTS.start.rows.map(r=>k.map(c=>r[c]))].map(r=>r.map(csvCell).join(',')).join('\n')+'\n'};
 const orderText=()=>OTAB==='order'?call('order_csv'):OTAB==='late'?call('open_csv',{status:'Late'}):Promise.resolve(OTAB==='start'?startCsv():stopCsv());
 $('dlOrd').onclick=()=>{const k=OTAB;orderText().then(t=>t!=null&&download(t,`tqa_${{order:'order_list',late:'late_orders',start:'start_to_stock',stop:'do_not_reorder'}[k]}_${new Date().toISOString().slice(0,10)}.csv`,'ordNote','List downloaded.',true))};
-$('copyOrd').onclick=()=>OTAB==='order'||OTAB==='start'?copy(LISTS[OTAB].rows.map(r=>r.material+'\t'+r.order_qty).join('\n'),'ordNote','Copied: the part number and the quantity in two columns. Paste them into Excel or SAP.')
+$('copyOrd').onclick=()=>OTAB==='order'||OTAB==='start'?copy(LISTS[OTAB].rows.map(r=>noFormula(r.material.replace(/[\t\r\n]+/g,' '))+'\t'+r.order_qty).join('\n'),'ordNote','Copied: the part number and the quantity in two columns. Paste them into Excel or SAP.')
   :orderText().then(t=>t!=null&&copy(t,'ordNote','List copied. Paste it into Excel.'));
 /* ----------- parts ----------- */
 /* Find a part from the header: one match opens at once, more matches open a list. */
