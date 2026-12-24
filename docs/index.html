@@ -190,10 +190,8 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <div class="row"><button type="button" class="btn" data-go="clear">Choose the parts to clear</button></div>
   </div>
   <h2 class="sec">Set how much money to keep in parts</h2>
-  <div class="grid two">
-    <div><p class="lab" id="lvLab"></p><div class="pick" id="lvPick" role="group" aria-labelledby="lvLab"></div></div>
-    <div><p class="lab" id="csLab">When a part is not in stock. TQA must confirm this.</p><div class="pick" id="csPick" role="group" aria-labelledby="csLab"></div></div>
-  </div>
+  <p class="lab" id="lvLab">The most stock value to keep, to serve one more customer request each month</p>
+  <div class="pick" id="lvPick" role="group" aria-labelledby="lvLab"></div>
   <div class="band" id="mnBox" role="status"><span>Average stock value</span><b id="mnValue"></b><i id="mnLines"></i><i id="mnNow"></i></div>
   <p class="note" id="mnNote"></p>
   <div class="row"><button type="button" class="btn" id="mnUse">Use this in the plan</button><span class="note" id="mnUsed"></span></div>
@@ -310,17 +308,16 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <h2 class="sec">How the planner works</h2>
   <ol class="steps">
     <li><b>Clean the data.</b> The planner removes cancelled lines, nets returns, and finds repeated or empty months.</li>
-    <li><b>Put parts into groups.</b> The groups use how often a part sells (ADI) and how much the amount changes (CV²). The cut-offs are 1.32 and 0.49 (Syntetos and Boylan).</li>
-    <li><b>Forecast.</b> For each group, the planner tests four methods (SES, Croston, SBA, TSB) on past months. It uses the method with the smallest error.</li>
-    <li><b>Optimise.</b> For each part, a mixed-integer program (MILP) selects the maximum stock level with the lowest yearly cost. It must meet the service target in Settings. The HiGHS solver finds the plan.</li>
-    <li><b>Skip rare parts, stock useful ones.</b> The target counts units, so a few parts with many units can meet it. Thus the planner changes the levels after the solver. It keeps no stock of a part that sold in only 1 or 2 months, unless the part has 6 sale lines or more. A new part that sells often is thus kept. For the other parts, it keeps one usual order or more, if that order costs no more than the limit in Settings. In a usual order, 3 of 4 sale lines have this quantity or less. <span id="ruleNote"></span></li>
-    <li><b>Compare.</b> The planner compares the plan with the current rule: 12-month average sales × (months between orders + months to delivery). If you load a stock file, the planner compares with the stock on hand and on order. "Ready now" is then the share of one day of sales that the shelf stock can supply on the day of the file.</li>
+    <li><b>Count the requests.</b> One sale line is one customer request. For each part, the planner finds the average number of requests a month in the last 12 months. Recent months count more: each older month has 80% of the weight of the next one. For a new part with 3 requests or more, the average starts at its first sale.</li>
+    <li><b>Find the usual quantities.</b> The planner uses five typical quantities of the sale lines of the part. A request is ready when the shelf has the full quantity.</li>
+    <li><b>Select the maximum.</b> More stock serves more requests, but each extra unit helps less. A mixed-integer program (MILP) selects one maximum for each part. The HiGHS solver finds the plan that serves the most requests, when one more request served each month needs no more stock value than the amount in Settings. Thus low-cost parts that sell often come first, and expensive parts that sell rarely get no stock. Critical parts keep a minimum level.</li>
+    <li><b>Put parts into groups.</b> The groups use how often a part sells (ADI) and how much the amount changes (CV²). The cut-offs are 1.32 and 0.49 (Syntetos and Boylan). The groups explain the plan. They do not change it.</li>
+    <li><b>Compare.</b> The planner compares the plan with the current rule: 12-month average sales × (months between orders + months to delivery). If you load a stock file, the planner compares with the stock on hand and on order. "Ready now" is then the share of requests that the shelf stock can serve in full on the day of the file.</li>
     <li><b>Delivery time.</b> When orders and receipts are loaded, the planner uses the days in which 9 of 10 order lines arrive. A part with 10 or more order lines in the last 12 months has its own time. The other parts use the time for all parts. A part with 3 to 9 lines uses its own usual time if that is longer.</li>
     <li><b>Summary page.</b> With the stock month file, stock that does not move is stock with no net use in the last 6 full months. A sale is from old stock when the part last came in more than 6 months before the month of the sale, or when the receipts do not show the part.</li>
     <li><b>Order page.</b> A part is fast-moving when it sold in half of the months or more. A part with use in half of the last 6 months of the stock file is also fast-moving when the sales files show less than half of that use. A part is in the list when it has no stock, or less stock than the use during the delivery time, and the open orders are not enough. The quantity brings the part to the new maximum. Without a stock plan for the part, the quantity is the average use during the delivery time and the time between orders. A quantity of 10 units or more that is also more than 2 months of use has a note, because TMP can reject it. An order line is late when it is open for more days than 9 of 10 order lines need, and old after 90 days.</li>
     <li><b>Start to stock.</b> The second list on the Order page has the other parts that the plan keeps, when the stock file shows no unit on the shelf.</li>
     <li><b>Count page.</b> Each list has up to five parts from the order list that SAP shows as empty, the largest order cost first. The other parts are the parts on the Clear page, the largest stock value first. When one group is finished, the other group fills the list. A count is valid until SAP shows a different number of units, unless that number is the counted number.</li>
-    <li><b>Cost of a shortage.</b> Cost = share of lost sales × lost margin + share of waits × extra cost of a wait. TQA has not confirmed these two values.</li>
   </ol>
   <div class="msg" id="howEmpty"><a href="#load">Load your files</a> to see the test results and the part groups.</div>
   <div id="howView" hidden>
@@ -330,7 +327,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <div class="row"><button type="button" class="btn sec" id="dlCsv" hidden>Download the stock plan (CSV)</button><button type="button" class="btn sec" id="copyCsv">Copy the stock plan (CSV)</button><span class="note" id="copyNote" role="status"></span></div>
   <div id="oldBox" hidden><p class="sub" id="oldText"></p><div class="row"><button type="button" class="btn sec" id="dlOld" hidden>Download the old orders (CSV)</button><button type="button" class="btn sec" id="copyOld">Copy the old orders (CSV)</button><span class="note" id="oldNote" role="status"></span></div></div>
   <h2 class="sec">Test of the forecast methods</h2>
-  <p class="sub" id="btSub">This test compares forecast methods. It does not test the stock plan.</p>
+  <p class="sub" id="btSub">This test compares forecast methods. The stock plan does not use them. It uses the average number of requests.</p>
   <div class="row"><button type="button" class="btn sec" id="runBt">Run the test</button></div>
   <div class="split"><div class="scroll" id="btFill"></div><div class="scroll" id="btStock"></div></div>
   <h2 class="sec">Part classes (ABC-XYZ)</h2>
@@ -339,7 +336,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <h2 class="sec">Part groups</h2>
   <p class="sub">The plan has one stocking rule for each group.</p>
   <div class="scroll"><table class="stack" id="rules"></table></div>
-  <div class="split" style="margin-top:20px"><div><div class="fig" id="figScatter" style="min-height:380px"></div><ul class="legend" id="scLegend"></ul></div><div><div class="scroll" id="grpSum"></div><h3 style="margin-top:16px">Forecast method per group</h3><div class="scroll" id="methTab"></div></div></div>
+  <div class="split" style="margin-top:20px"><div><div class="fig" id="figScatter" style="min-height:380px"></div><ul class="legend" id="scLegend"></ul></div><div><div class="scroll" id="grpSum"></div><h3 style="margin-top:16px">Best forecast method per group (test only)</h3><div class="scroll" id="methTab"></div></div></div>
   <details><summary>Forecast error (MAE) by group and method</summary><div class="scroll" id="maeTab"></div></details>
   <details><summary>Data check log</summary><div id="audit" class="note"></div></details>
   </div>
@@ -353,21 +350,18 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <p><b>Part classes.</b> The last 12 months of the data. A = the parts that make the first 80% of the sales amount, B = the next 15%, C = the rest. X, Y, Z use the coefficient of variation (standard deviation ÷ average) of the monthly units: X up to 0.5, Y up to 1, Z more than 1.</p>
     <p><b>Unit amounts.</b> Some exports give the SRP and the cost for one unit but the discount for the whole line. The planner finds this when the SRP on lines with 2 or more units is the same as on 1-unit lines of the same part. Then it uses SRP × quantity − discount as the sales amount and cost × quantity as the cost of those lines. Return lines stay as they are.</p>
     <p><b>Data check.</b> A spike is a month with 5 times the normal month of the part (the median of its other months with sales) or more, and 10 units or more. Only parts that sold in 4 months or more are checked.</p>
-    <p><b>Money choices on the Summary.</b> The page makes the plan again for each choice with the same forecasts. Stock value = average units on the shelf × unit cost.</p></div></details>
+    <p><b>Money choices on the Summary.</b> The page makes the plan again for each choice with the same request data. Stock value = average units on the shelf × unit cost.</p></div></details>
   <details><summary>Model formulas</summary><div class="note">
-    <p>Expected units short per order cycle: ES = E(D<sub>L+R</sub> − S)⁺ − E(D<sub>L</sub> − S)⁺. Parts ready when asked: β = 1 − ES / μ<sub>R</sub>. Average stock: OH = E(S − D<sub>P</sub>)⁺ + μ<sub>R</sub>/2. Demand is Poisson, or negative binomial when sales vary more.</p>
-    <p>Yearly cost per level: C = h·OH + (12/R)·(s·ES + A·π), with h = (r + r<sub>s</sub> + ω)·c, ω = min(ω₀ + ω₁·max(0, l − τ), ω<sub>max</sub>) and s = η·ε + (1 − η)·(m⁺ + ρ·φ·CLV).</p>
-    <p>The MILP selects one level per part. It minimises total cost subject to the service target, the critical-part targets, the budget, the line limit and the TMP limit. With stock on hand, it can also clear out extra units: S + kept + cleared ≥ on hand.</p></div></details>
+    <p>For each part: λ = requests a month, Q = quantity of a request, D = units that customers ask for in the delivery time and half of the time between orders. Mean of D = λ·P·E(Q). Variance of D = λ·P·E(Q²) + Var(λ)·(P·E(Q))², or the variance that past months show, if that is more. D is Poisson, or negative binomial when the variance is more than the mean.</p>
+    <p>Requests ready at the maximum S: β(S) = average over Q of P(D ≤ S − Q). Average stock: H(S) = E(S − D)⁺.</p>
+    <p>The MILP selects one level S for each part (x<sub>iS</sub> = 0 or 1, Σ<sub>S</sub> x<sub>iS</sub> = 1). It maximises Σ (V·λ·β(S) − c·H(S))·x<sub>iS</sub>. c is the unit cost, and V is the stock value for one more request each month. Critical parts have β(S) at their target or more.</p></div></details>
 <div id="settings">
   <h2 class="sec" id="setHead" tabindex="-1">Settings</h2>
-  <p class="sub">Select "Apply settings" after a change. TQA has not confirmed the two values that are marked.</p>
+  <p class="sub">Select "Apply settings" after a change.</p>
   <div class="grid three">
-    <label>Target: parts ready when a customer asks (%)<input type="number" id="pct_service_target" value="95" step="1" min="0" max="99.9"></label>
+    <label>The most stock value to keep, to serve one more request each month (₱)<input type="number" id="m_request_value" value="20000" step="1000" min="1000" max="1000000"></label>
     <label>Limit: stock value that does not move (%, TMP: 20)<input type="number" id="n_limit" value="20" step="1" min="1" max="100"></label>
     <label>Months between orders (0.25 = one week)<input type="number" id="m_review_period" value="0.25" step="0.25" min="0.25" max="12"></label>
-    <label>Not confirmed: sales lost when a part is not in stock (%)<input type="number" id="pct_lost" value="50" step="5" min="0" max="100"></label>
-    <label>Not confirmed: extra cost when the customer waits (% of part cost)<input type="number" id="pct_emergency_premium" value="2" step="0.5" min="0" max="1000"></label>
-    <label>Keep one usual order of a part that is not rare, if it costs … or less (₱)<input type="number" id="m_usual_max_cost" value="10000" step="500" min="0" max="1000000"></label>
     <label>Parts to count each day<input type="number" id="n_per_day" value="25" min="5" max="200"></label>
   </div>
   <div class="row" style="margin-top:20px"><button type="button" class="btn" id="apply">Apply settings</button><button type="button" class="btn sec" id="reset">Use default values</button><span class="note" id="setNote" role="status"></span></div>
@@ -469,8 +463,7 @@ function renderRun(r){
   RUN=r;
   for(const [id,v] of [['howEmpty',1],['howView',0]])$(id).hidden=!!v;
   $('demoMsg').hidden=SOURCE!=='demo';
-  $('ruleNote').textContent=r.rule?.on?`In this plan, the rule leaves out ${plural(r.rule.skipped,'part')} and raises the level of ${plural(r.rule.usual,'part')}.`:'This plan does not use the rule, because the data has fewer than 12 months.';
-  $('basis').textContent=`${plural(r.headline.lines_rec,'part line')} on the shelf in the plan, now ${int(r.headline.lines_now)}. The comparison is with: ${r.basis}. Data: ${r.months} months. ${r.lead?`Delivery time from your orders and receipts: 9 of 10 order lines arrive in ${plural(r.lead.usual,'day')} or less.`:`Delivery time: ${plural(+applied('m_lead_time'),'month')}, because no orders and receipts are loaded.`} The plan uses assumed cost values to rank the choices.`;
+  $('basis').textContent=`${plural(r.headline.lines_rec,'part line')} on the shelf in the plan, now ${int(r.headline.lines_now)}. The comparison is with: ${r.basis}. Data: ${r.months} months. ${r.lead?`Delivery time from your orders and receipts: 9 of 10 order lines arrive in ${plural(r.lead.usual,'day')} or less.`:`Delivery time: ${plural(+applied('m_lead_time'),'month')}, because no orders and receipts are loaded.`} Stock for one more request each month: ${peso(r.request_value)} or less.`;
   const order=['Smooth','Erratic','Intermittent','Lumpy','Sparse'];const rules=[...r.rules].sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group));
   $('rules').innerHTML=`<thead><tr><th scope="col">Part group</th><th scope="col">Parts</th><th scope="col">Keep on shelf</th><th scope="col">Rule</th></tr></thead><tbody>${rules.map(g=>`<tr><td><b>${esc(g.name)}</b><br><span class="note">${esc(g.help)}</span></td><td class="n">${int(g.parts)}</td><td class="n">${int(g.stocked)}</td><td>${esc(g.rule)}</td></tr>`).join('')}</tbody>`;
   if(r.methods)table('methTab',nice(r.methods),(c,v)=>c==='Smoothing'?v.toFixed(2):int(v));
@@ -479,7 +472,7 @@ function renderRun(r){
 /* ----------- summary ----------- */
 const peso=v=>v==null||isNaN(v)?'—':Math.abs(v)>=1e6?pesoM(v):(v<0?'−':'')+'₱'+Math.round(Math.abs(v)).toLocaleString('en-US');
 let OLD=null,DEAD=null;
-const LEVELS=[95,90,85,80];
+const LEVELS=[10000,20000,40000];
 /* MONEY: the plans for each choice, by case and level. They are for one plan (run), so a new plan clears them. */
 let MONEY={run:null},PICK={};
 const limit=()=>+applied('n_limit'),limitText=()=>`${limit()===20?'TMP limit':'Limit'}: ${limit()}%`;
@@ -490,7 +483,7 @@ function renderOverview(){const d=DEAD;if(!RUN)return;
     $('ovHead').textContent=`${p1(now)} of the stock value does not move. ${limit()===20?'TMP\u2019s limit':'The limit'} is ${limit()}%.`;
     $('ovSub').textContent=`That is ${peso(nm.value)} of ${peso(nm.total)}. ${over?'Three decisions change it.':'The stock is inside the limit. Three decisions keep it there.'}`;
     renderBars(nm)}
-  else{$('ovHead').textContent=`${pct(RUN.headline.ready_now)} of parts are ready when a customer asks (model estimate).`;
+  else{$('ovHead').textContent=`${pct(RUN.headline.ready_now)} of customer requests are ready from the shelf (model estimate).`;
     $('ovSub').innerHTML='To see how much stock does not move, <a href="#load">load the stock month file</a>.'}
   const o=SP?.has_stock?SP.order:null;$('ovOrder').hidden=!o?.parts;
   if(o)$('ovOrder').innerHTML=`The parts team has ${plural(o.parts,'part')} to order now, for ${peso(o.cost)}. <a href="#order">Show the order list</a>`;
@@ -502,23 +495,20 @@ function renderBars(nm){const sum=a=>a.reduce((x,r)=>x+(r.value||0),0),rc=!!DEAD
   if(on.length)rows.push([`Your decisions until now (${plural(on.length,'part')})`,at(sum(on))]);
   $('ovBars').innerHTML=rows.map(([t,x])=>`<li><span>${esc(t)}</span><div class="track" aria-hidden="true"><div style="width:${(100*x.share).toFixed(1)}%"${x.share>limit()/100?' class="over"':''}></div><s style="left:${limit()}%"></s></div><b>${p1(x.share)}</b><i>${peso(x.left)} left</i></li>`).join('');
   $('ovLimit').innerHTML=`Dashed line: the ${limit()}% limit. Red: more than the limit. If TQA agrees on a different limit, change it in <a href="#settings">Settings</a>.`}
-const caseName=x=>x===0?'The customer waits':x===50?'Half of the sales are lost':`${x}% of the sales are lost`;
-/* The share of lost sales is not known, so the page lets management compare the cases. Four plans for each case, made when they are necessary. */
-async function renderMoney(){if(!RUN)return;const own=+applied('pct_lost'),target=+applied('pct_service_target');
-  if(MONEY.run!==RUN){MONEY={run:RUN};PICK={level:target,lost:own}}
-  const run=RUN,levels=[...new Set([target,...LEVELS])].sort((a,b)=>b-a),cases=[...new Set([0,50,own])].sort((a,b)=>a-b),k=PICK.lost,h=RUN.headline;
-  const btn=(v,t,on)=>`<button type="button" data-v="${v}" aria-pressed="${on}">${t}</button>`;
-  $('lvLab').textContent=`Parts ready when a customer asks: model estimate. Now: ${pct(h.ready_now)}.`;
-  $('lvPick').innerHTML=levels.map(v=>btn(v,v+'%',v===PICK.level)).join('');$('csPick').innerHTML=cases.map(v=>btn(v,caseName(v),v===k)).join('');
-  if(!MONEY[k]){$('mnValue').textContent='…';$('mnLines').textContent='The planner compares the levels.';$('mnNow').textContent='';$('mnNote').textContent='';$('mnUse').hidden=true;$('mnUsed').textContent='';
-    MONEY[k]=ask('what_if',[settings(),levels.map(v=>({eta:1-k/100,service_target:v/100}))])}
-  let r=null;try{r=await MONEY[k]}catch(e){fault(e)}
-  if(run!==RUN||k!==PICK.lost)return;
-  const x=r&&!r.error&&r[levels.indexOf(PICK.level)],used=PICK.level===target&&k===own;
+/* One choice sets the stock: how much stock value TQA keeps to serve one more request each month. The page compares the plans. */
+async function renderMoney(){if(!RUN)return;const own=+applied('m_request_value');
+  if(MONEY.run!==RUN){MONEY={run:RUN};PICK={level:own}}
+  const run=RUN,levels=[...new Set([own,...LEVELS])].sort((a,b)=>a-b),h=RUN.headline;
+  $('lvPick').innerHTML=levels.map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===PICK.level}">₱${int(v)}</button>`).join('');
+  if(!MONEY.plans){$('mnValue').textContent='…';$('mnLines').textContent='The planner compares the choices.';$('mnNow').textContent='';$('mnNote').textContent='';$('mnUse').hidden=true;$('mnUsed').textContent='';
+    MONEY.plans=ask('what_if',[settings(),levels.map(v=>({request_value:v}))])}
+  let r=null;try{r=await MONEY.plans}catch(e){fault(e)}
+  if(run!==RUN)return;
+  const x=r&&!r.error&&r[levels.indexOf(PICK.level)],used=PICK.level===own;
   if(!x||x.error){$('mnValue').textContent='—';$('mnLines').textContent='There is no plan for this choice.';return}
-  $('mnValue').textContent=peso(x.headline.value_rec);$('mnLines').textContent=`${plural(x.headline.lines_rec,'part line')} on the shelf.`;$('mnNow').textContent=`Now: ${peso(h.value_now)} in ${plural(h.lines_now,'part line')}.`;
-  const next=r[levels.indexOf(PICK.level)-1];
-  $('mnNote').textContent='The levels are model estimates. In tests on past months, fewer parts were ready, so do not use them as a promise. '+(k?'A lost sale costs its profit, so the plan can keep more stock than the level asks for. ':'')+(next&&!next.error&&Math.abs(next.headline.value_rec-x.headline.value_rec)<1?'The next higher level gives the same plan. ':'')+`Each wait costs ${+applied('pct_emergency_premium')}% of the part cost. TQA has not confirmed this value.`;
+  $('mnValue').textContent=peso(x.headline.value_rec);$('mnLines').textContent=`${plural(x.headline.lines_rec,'part line')} on the shelf. ${pct(x.headline.ready_rec)} of customer requests are ready (model estimate).`;
+  $('mnNow').textContent=`Now: ${peso(h.value_now)} in ${plural(h.lines_now,'part line')}. ${pct(h.ready_now)} of requests are ready.`;
+  $('mnNote').textContent='A higher amount keeps more parts, and serves more requests. In tests on past months, fewer requests were ready than the model estimates, so do not use the percentage as a promise. The stock value does not include the old stock that TQA still has.';
   $('mnUse').hidden=used;$('mnUsed').textContent=used?'The plan and the order list use this choice.':'This changes the plan and the order list.'}
 const pick=(id,key)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;PICK[key]=+b.dataset.v;renderMoney();$(id).querySelector('[aria-pressed=true]')?.focus()};
 function renderOld(){const o=OLD;$('olText').hidden=$('olNote').hidden=!o;
@@ -770,10 +760,10 @@ async function call(fn,...a){if($('alert').firstChild)showError('');busy(true,'C
 /* The calculations use only the values from the last "Apply settings" that passed the checks. */
 const FIELDS=[...document.querySelectorAll('#settings input[type=number]')];
 /* The values that the page does not ask for: [label, value]. A saved file of settings from an earlier version does not change them. */
-const FIXED={m_min_months:['Keep no stock of a part that sold in fewer than … months (used with 12 months of data or more)',3],m_min_requests:['… but keep it when it has this number of sale lines or more',6],m_lead_time:['Months from order to delivery, when no orders and receipts are loaded',1],m_scope:['Plan parts sold in the last … months',12],pct_critical_floor:['Target for critical parts, from the stock file template (%)',98],
+const FIXED={m_lead_time:['Months from order to delivery, when no orders and receipts are loaded',1],m_scope:['Plan parts sold in the last … months',12],pct_critical_floor:['Target for critical parts, from the stock file template (%)',98],
   pct_capital_rate:['Cost of money (% per year)',12],pct_storage_rate:['Storage cost (% of part cost per year)',5],pct_omega0:['Loss of value (% per year)',2],pct_omega1:['Extra loss of value for each month without sales (%)',1],m_tau:['Months without sales before the extra loss',6],
-  m_order_cost:['Order cost for each part line (₱)',50],pct_rho:['Chance that a lost sale also loses the next visit (%)',0],m_clv:['Service value of one visit (₱)',3000],pct_salvage_rate:['Scrap value (% of part cost)',5],m_excess_horizon_years:['Years that extra stock stays on the shelf',3],
-  m_tmp_kappa:['TMP limit for each order (× normal monthly sales, 0 = none)',0],m_max_lines:['Maximum number of part lines (0 = no limit)',0],m_budget:['Stock budget (₱, 0 = none)',0],
+  pct_salvage_rate:['Scrap value (% of part cost)',5],m_excess_horizon_years:['Years that extra stock stays on the shelf',3],
+  
   d_slow_months:['Slow: no sale for … months or more',6],d_dead_months:['Dead: no sale for … months or more',12],d_warn_months:['At risk: no sale for … months or more',3],d_scrap_months:['Suggest scrap or write-off after … months',24],
   x_a_share:['Class A: parts that make the first … % of sales',80],x_b_share:['Class B: up to … % of sales',95]};
 const FIXED_VALUES=Object.fromEntries(Object.entries(FIXED).map(([k,v])=>[k,v[1]]));
@@ -796,7 +786,7 @@ function showFieldError(e,msg){const id=e.id+'_err';let m=$(id);
   m.textContent=msg;e.setAttribute('aria-invalid','true');e.setAttribute('aria-describedby',id)}
 function checkFields(){const bad=[];for(const e of FIELDS){const m=fieldError(e);showFieldError(e,m);if(m)bad.push([e,m])}return bad}
 function settings(){const o={...group('m_'),...group('pct_',100)};
-  o.eta=1-o.lost;delete o.lost;o.omega_max=0.5;return o}
+  o.omega_max=0.5;return o}
 async function runAll(){const r=await call('run',settings());if(!r)return false;if(r.error){fault(r.error);return false}
   renderRun(r);await refreshDead();await refreshMix();await refreshFlags();await refreshSupplyPage();OLD=await call('old_stock');renderOverview();
   ANALYST=false;renderCount();renderFiles();go(PAGE);renderMoney();return true}
@@ -888,8 +878,8 @@ const applyFields=async()=>{const bad=checkFields();
   if(await runAll()){await keepSettings();$('setNote').textContent='The plan is updated with the new settings.'}else APPLIED=old};
 $('apply').onclick=applyFields;
 $('mnUse').onclick=async()=>{for(const [id,v] of Object.entries(APPLIED))$(id).value=v; // a change in Settings that is not applied yet must not come with this choice
-  $('pct_service_target').value=PICK.level;$('pct_lost').value=PICK.lost;await applyFields();$('lvPick').querySelector('[aria-pressed=true]')?.focus()};
-pick('lvPick','level');pick('csPick','lost');
+  $('m_request_value').value=PICK.level;await applyFields();$('lvPick').querySelector('[aria-pressed=true]')?.focus()};
+pick('lvPick','level');
 $('ovClear').querySelector('[data-go]').onclick=()=>go('clear',true);
 FIELDS.forEach(e=>e.addEventListener('input',()=>{if(e.getAttribute('aria-invalid'))checkFields()}));
 $('reset').onclick=()=>{document.querySelectorAll('#settings input[type=number]').forEach(e=>e.value=e.defaultValue);checkFields();$('setNote').textContent='The default values are in the fields. Select "Apply settings" to use them.'};

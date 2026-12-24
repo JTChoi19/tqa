@@ -1,6 +1,8 @@
 ### Workflow
 **① Pipeline** → **② Segmentation** → **③ Forecasts** → **④ Backtest** → **⑤ MILP ordering & disposal**
 
+**The website uses the MILP of step ⑤ with a new goal: the customer requests that the stock serves** (see "Plan that counts requests"). The methods of steps ③ and ④ do not set the stock levels. The thesis goal (lowest yearly cost with a 95% unit target) is still in the engine: it runs when `request_value` is 0 or missing, and the parity test uses it.
+
 ### Data used
 * **SAP Parts Retail Sales**: One sheet per month, Jan 2025 to Oct 2026.
 * **Demand** = net quantity per part per month. Cancelled billings are removed. Warranty and internal lines count as demand.
@@ -27,6 +29,8 @@
 **Solver.** The app first solves the LP relaxation with HiGHS. In a multiple-choice knapsack, only a handful of parts are fractional at that point. It then fixes the integral parts and solves the rest as an exact MILP, and reports the gap to the LP bound. The full catalogue (about 8–9k parts, about 65k binaries) solves in about 1 second, typically within 0.05% of the bound.
 
 ### Placeholders until TQA provides data
+The website uses only R, L, r, r_s, ω, the critical floor, the salvage value and H from this table. The other values are for the thesis model.
+
 | Input | Default |
 |---|---|
 | Review period R | 0.25 month (one week) |
@@ -63,6 +67,18 @@ The service target counts units, so a few parts with many units can meet it whil
 * Critical parts keep the level of the solver. The rule is off when the data has fewer than 12 months, or when `min_months` is 0 (the engine default, which the parity test uses).
 
 The model can no longer promise the target after this rule: it is a model estimate. TQA can change the ₱10,000 limit, which was selected on past months of TQA data.
+
+This rule belongs to the thesis model. The website replaced it with the plan below.
+
+### Plan that counts requests (2026-12-24)
+`engine/src/requests.ts` makes the candidate levels, and the MILP in `optimization.ts` selects one for each part. One sale line is one customer request.
+* **Requests a month (λ).** Weighted average of the last 12 months; each older month has 80% of the weight of the next. A new part with 3 weighted requests or more starts at its first sale. A month with no sales data gets the average of the months before and after.
+* **Quantities.** Five points (10%, 30%, 50%, 70%, 90%) of the sale line quantities of the part. A request is ready when the shelf has the full quantity.
+* **Demand D** in P = lead time + R/2: mean λ·P·E(Q), variance the larger of λ·P·E(Q²) + Var(λ)·(P·E(Q))² and the residual variance of the 12-month average × P. Poisson, or negative binomial when the variance is more than the mean.
+* **Goal.** Maximise Σ V·λ·β(S) − c·H(S) over the selected levels, with β(S) = mean over Q of P(D ≤ S − Q) and H(S) = E(S − D)⁺. V is `request_value`: the most stock value to keep, to serve one more request each month (₱20,000). It replaces the 95% target, the share of lost sales, the cost of a wait and the ₱10,000 limit. TQA can choose V without the values that it does not know.
+* The budget, volume and line limits of the MILP still work (off by default). Without them, no limit connects the parts, and the MILP gives the best level of each part alone. The supply check tests this. With a budget and a very high V, the plan serves the most requests for that budget.
+* Critical parts keep `critical_floor` or more, and levels are rounded to the pack size.
+* "Ready now" and "ready" are shares of requests, weighted by λ. Before, they were shares of units.
 
 ### Known limits
 * Parts that never sold in the window are invisible until on-hand data arrives.
