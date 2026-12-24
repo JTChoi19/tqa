@@ -50,7 +50,8 @@ nav a:focus-visible,.menu:focus-visible,.scroll:focus-visible{outline-offset:-3p
 [tabindex="-1"]:focus-visible{outline:none}
 .vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;min-height:0}
 .skip{position:absolute;left:16px;top:-60px;z-index:20;background:var(--ink);color:#fff;padding:10px 16px;font-weight:600}.skip:focus{top:8px}
-section{scroll-margin-top:70px}h2,.jump{scroll-margin-top:64px}
+/* Space for the menu bar and for table heads, so that a selected item is never behind them (WCAG 2.4.11). */
+html{scroll-padding-top:64px}.tall{scroll-padding-top:56px}
 [hidden]{display:none!important}
 /* page */
 main{max-width:1600px;margin:0 auto;padding:32px var(--gut) 70px}
@@ -144,11 +145,18 @@ body:has(dialog[open]){overflow:hidden}
 @media print{.chips,.role,.bar,.btn,.busy,.row,.data,.skip,#alert{display:none!important}.top{padding:0 0 8px;border-bottom:2px solid #000}
   main{padding:6px 0;max-width:none}.hero h1{font-size:22px;max-width:none}.hero p{font-size:13px;margin-top:4px}.kpis{margin:8px 0;gap:8px}.kpis>*{grid-column:span 3!important}.kpi{padding:6px 2px 2px}.kpi b{font-size:20px}.kpi span,.kpi i{font-size:11px}.fig{min-height:150px!important;break-inside:avoid}h2.sec{margin:10px 0 4px;font-size:15px}.sub{font-size:11px;margin-bottom:4px}.cards{gap:8px}.cards>*{grid-column:span 4!important}.cards>:first-child:nth-last-child(4),.cards>:first-child:nth-last-child(4)~*{grid-column:span 3!important}.card{break-inside:avoid;padding:8px}.card .n{font-size:20px}.card h3{font-size:14px}.card p{font-size:11px}.msg{padding:4px 8px;margin:4px 0;font-size:11px}body{font-size:11px}#ovList li{margin:2px 0}}
 @page{size:A4;margin:12mm}
-@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start!important;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty,.stack td.xs{display:none}
-  .stack tr.click td:first-child{padding-inline-start:0;font-weight:600;font-size:16px}.stack tr.click td:first-child::before{display:none}
+/* A list becomes cards when its table does not fit the box (tidy() sets .cards-view). Phones have one column of facts, tablets have more. */
+.cards-view thead{display:none}
+.cards-view tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));column-gap:24px;padding-block:10px;border-bottom:1px solid var(--line)}
+.cards-view td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start!important;white-space:normal}
+.cards-view td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}
+.cards-view td.wide{grid-column:1/-1}
+.cards-view tr.click td:first-child{grid-column:1/-1;padding-inline-start:0;font-weight:600;font-size:16px}.cards-view tr.click td:first-child::before{display:none}
+.cards-view td:empty{display:none}
+@media(max-width:600px){.stack td.xs{display:none}
   .top small{display:none}.role{order:3;width:100%}.role button{flex:1}.btn:not(.link){width:100%;text-align:center}.panel header .btn{width:auto}}
 </style>
-<script>/* On phones, each table cell shows its column name. */
+<script>/* In the card view of a list, each cell shows its column name. */
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -655,15 +663,18 @@ const showError=html=>{$('alert').innerHTML=html?`<div class="msg"><b>Error.</b>
 const headingOf=el=>{for(let e=el;e&&e.id!=='main';e=e.parentElement){let p=e;while(p=p.previousElementSibling){if(p.hidden)continue;const h=p.matches('h1,h2,h3,summary')?p:[...p.querySelectorAll('h1,h2,h3')].pop();if(h)return h.textContent}}return 'Table'};
 /* Give tables a name, and let the keyboard reach the ones that scroll. */
 let tidyT=0;
-const tidy=()=>{tidyT=0;const phone=matchMedia('(max-width:600px)').matches;
+const SHAPED=new WeakMap();
+function shape(t){const box=t.closest('.scroll'),w=box.clientWidth,b=t.tBodies[0],was=SHAPED.get(t);if(was&&was.w===w&&was.b===b)return;
+  const top=box.scrollTop;t.classList.remove('cards-view');t.classList.toggle('cards-view',matchMedia('(max-width:600px)').matches||box.scrollWidth>w+1);box.scrollTop=top;SHAPED.set(t,{w,b})}
+const tidy=()=>{tidyT=0;
   for(const t of document.querySelectorAll('main table')){if(!t.offsetParent)continue;const r1=t.tBodies[0]?.rows[0];if(r1&&t.tHead)[...r1.cells].forEach((x,i)=>t.tHead.rows[0].cells[i]?.classList.toggle('n',x.classList.contains('n')));if(!t.caption)t.setAttribute('aria-label',headingOf(t));
-    if(phone&&t.classList.contains('stack')){t.setAttribute('role','table');for(const [q,r] of [['thead,tbody','rowgroup'],['tr','row'],['th','columnheader'],['td','cell']])for(const e of t.querySelectorAll(q))if(!e.hasAttribute('role'))e.setAttribute('role',r)}}
+    if(t.classList.contains('stack')){shape(t);if(!t.classList.contains('cards-view'))continue;t.setAttribute('role','table');for(const [q,r] of [['thead,tbody','rowgroup'],['tr','row'],['th','columnheader'],['td','cell']])for(const e of t.querySelectorAll(q))if(!e.hasAttribute('role'))e.setAttribute('role',r)}}
   for(const e of document.querySelectorAll('.scroll')){if(!e.offsetParent)continue;
     if(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1){e.tabIndex=0;e.setAttribute('role','region');e.setAttribute('aria-label',headingOf(e)+' (scrolls)')}
     else{e.removeAttribute('tabindex');e.removeAttribute('role');e.removeAttribute('aria-label')}}};
-const tidySoon=()=>{if(!tidyT)tidyT=setTimeout(tidy,80)};
+const tidySoon=()=>{if(!tidyT)tidyT=requestAnimationFrame(tidy)};
 new MutationObserver(tidySoon).observe($('main'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open']});addEventListener('resize',tidySoon);
-const reveal=id=>{const e=$(id).closest('.scroll')||$(id);e.classList.add('jump');tidy();if(!e.hasAttribute('tabindex'))e.tabIndex=-1;e.focus({preventScroll:true});e.scrollIntoView({block:'start'})};
+const reveal=id=>{const e=$(id).closest('.scroll')||$(id);tidy();if(!e.hasAttribute('tabindex'))e.tabIndex=-1;e.focus({preventScroll:true});e.scrollIntoView({block:'start'})};
 const engine=(t,cls)=>{$('engTxt').textContent='Calculator: '+t;$('engChip').className='chip '+(cls||'')};
 
 /* ----------- drawing ----------- */
@@ -764,10 +775,10 @@ function renderRun(r){
   if(r.methods)table('methTab',nice(r.methods),(c,v)=>c==='Smoothing'?v.toFixed(2):int(v));
 }
 
-/* The share of lost sales is not known, so the page always shows the plan for both cases. */
+/* The share of lost sales is not known, so the page always shows the plan for both cases. They need two more plans, so they come after the main plan. */
 async function renderCases(){
-  $('caseBox').hidden=true;const lost=[0.5,0],own=+applied('pct_lost')/100;if(!lost.includes(own))lost.unshift(own);
-  const r=await call('what_if',settings(),lost.map(x=>({eta:1-x})));if(!r||r.error||r.some(x=>x.error))return;
+  const run=RUN;$('caseBox').hidden=true;const lost=[0.5,0],own=+applied('pct_lost')/100;if(!lost.includes(own))lost.unshift(own);
+  const r=await call('what_if',settings(),lost.map(x=>({eta:1-x})));if(!r||r.error||r.some(x=>x.error)||run!==RUN)return;
   const name=x=>x===0?'Customers wait':x===0.5?'Half of the sales are lost':`${pct(x)} of the sales are lost`;
   $('caseTab').innerHTML=`<thead><tr><th scope="col">Case</th><th scope="col">Part lines on the shelf</th><th scope="col">Average stock value</th><th scope="col">Parts ready when a customer asks</th></tr></thead><tbody>${r.map((x,i)=>`<tr><th scope="row">${esc(name(lost[i]))}${lost[i]===own?' <span class="tag">Used in this plan</span>':''}</th><td class="n">${int(x.headline.lines_rec)}</td><td class="n">${peso(x.headline.value_rec)}</td><td class="n">${pct(x.headline.ready_rec)}</td></tr>`).join('')}</tbody>`;
   $('caseNote').textContent=`Each wait costs ${+applied('pct_emergency_premium')}% of the part cost. This value is also not confirmed, and a higher value gives more stock.`;
@@ -859,12 +870,12 @@ function deadTable(el,t,H,compact){
     <td style="white-space:nowrap">${esc(r[0])}</td><td>${esc(r[c('description')])}</td><td><span class="tag ${STAG[r[c('status')]]||''}">${esc(r[c('status')])}</span></td>
     <td style="white-space:nowrap">${esc(r[c('last_sale_month')]||'None')}</td>${H?`<td class="n">${peso(r[c('stock_value')])}</td>`:''}<td>${esc(r[c('suggested_action')])}${r[c('model_leaving_fleet')]?' <span class="tag">Model leaving</span>':''}</td></tr>`).join('')}</tbody>`;return}
   const Rc=!!DEAD?.receipts;
-  const head=['Part number','Name','Status','Last sale'].concat(Rc?['Last receipt']:[],['Months with sales']).concat(H?['On hand','Stock value','New maximum','Above maximum']:[],['Action','Reason']);
+  const head=['Part number','Name','Status','Last sale'].concat(Rc?['Last receipt']:[],['Months with sales']).concat(H?['On hand','Stock value','New maximum','Above maximum']:[],['Action and reason']);
   $(el).innerHTML=`<thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.data.map(r=>`<tr>
     <td style="white-space:nowrap">${esc(r[0])}</td><td>${esc(r[c('description')])}${r[c('material_group')]?`<br><span class="note">${esc(r[c('material_group')])}</span>`:''}</td>
     <td><span class="tag ${STAG[r[c('status')]]||''}">${esc(r[c('status')])}</span></td><td style="white-space:nowrap">${esc(r[c('last_sale_month')]||'None')}</td>${Rc?`<td style="white-space:nowrap">${esc(r[c('last_receipt_month')]||'None')}</td>`:''}<td class="n">${int(r[c('months_with_sales')])}</td>
     ${H?`<td class="n">${int(r[c('on_hand')])}</td><td class="n">${peso(r[c('stock_value')])}</td><td class="n">${int(r[c('new_maximum')])}</td><td class="n"><b>${int(r[c('units_above_maximum')])}</b></td>`:''}
-    <td style="min-width:150px">${esc(r[c('suggested_action')])}</td><td class="note" style="min-width:220px">${esc(r[c('reason')])}${r[c('vehicle_models')]&&!r[c('model_leaving_fleet')]?` Models: ${esc(r[c('vehicle_models')])}.`:''}</td></tr>`).join('')}</tbody>`;
+    <td class="wide" style="min-width:240px">${esc(r[c('suggested_action')])}<br><span class="note">${esc(r[c('reason')])}${r[c('vehicle_models')]&&!r[c('model_leaving_fleet')]?` Models: ${esc(r[c('vehicle_models')])}.`:''}</span></td></tr>`).join('')}</tbody>`;
 }
 const deadFilter=()=>({status:$('dStatus').value,way:$('dWay').value,group:$('dGroup').value,receipt:$('dRec').value,q:$('dQ').value});
 async function loadDead(){if(!LIVE||!RUN)return;const o=await call('dead_parts',deadFilter(),deadSettings());if(!o)return;
@@ -1213,8 +1224,8 @@ function settings(){const o={...group('m_'),...group('pct_',100)};
 /* 0.25 months in the settings means one week. */
 const everyText=m=>m===0.25?'week':m===0.5?'2 weeks':m===1?'month':`${m} months`;
 async function runAll(){const r=await call('run',settings());if(!r)return false;if(r.error){fault(r.error);return false}
-  renderRun(r);await renderCases();wiReset();renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();await refreshPms();await refreshVeh();await refreshMix();await refreshFlags();await refreshSupplyPage();OV=await call('overview');renderOverview();
-  $('fcEmpty').hidden=true;$('fcView').hidden=false;fcRefreshNote();if(!FCLAST)await fcRun(null,+$('fcH').value);await fcAutoSave();await loadParts();ANALYST=false;return true}
+  $('caseBox').hidden=true;renderRun(r);wiReset();renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();await refreshPms();await refreshVeh();await refreshMix();await refreshFlags();await refreshSupplyPage();OV=await call('overview');renderOverview();
+  $('fcEmpty').hidden=true;$('fcView').hidden=false;fcRefreshNote();if(!FCLAST)await fcRun(null,+$('fcH').value);await fcAutoSave();await loadParts();ANALYST=false;renderCases();return true}
 async function loadParts(){
   const f={action:$('fAction').value,group:$('fGroup').value,q:$('fQ').value,list:$('fList').value};
   if(!LIVE||!RUN)return;
