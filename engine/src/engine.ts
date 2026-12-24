@@ -184,7 +184,7 @@ export class Engine {
     lap('candidates');
     // with request_value, the goal of the MILP is the requests that the stock serves (requests.ts), below. Without it, the goal is the lowest yearly cost
     const reqValue = Number(s.request_value) || 0;
-    const dem: Demand | null = reqValue > 0 ? (!commit && ST.demand) || demand(ST.lines, M, (ST.audit?.missing_months ?? []).map(parsePeriod)) : null;
+    const dem: Demand | null = reqValue > 0 ? (!commit && ST.demand) || demand(ST.lines, M, this.missing()) : null;
     let res: SolveResult = dem ? { ok: true, message: '', status: 7, plan: [], gap: 0, slack: 0 } : solve(this.highs, inp, p, cand);
     lap('solver');
     if (!res.ok) return { error: `The optimiser found no plan: ${res.message}` };
@@ -288,6 +288,9 @@ export class Engine {
     return out;
   }
 
+  /** The months with no sales data. */
+  private missing(): number[] { return (this.st.audit?.missing_months ?? []).map(parsePeriod); }
+
   /** What-if: the plan with other settings. Each variant is merged into the base settings. The session plan does not change. */
   whatIf(base: Record<string, any>, variants: Record<string, any>[]) {
     if (!this.st.plan) return { error: 'Make a plan first.' };
@@ -324,7 +327,7 @@ export class Engine {
       material,
       x: M.periods.map(perStr), y: i < 0 ? [] : Array.from(M.X.subarray(i * M.T, (i + 1) * M.T)),
       fx: [...M.periods, M.periods[M.T - 1] + 1].map(perStr),
-      fy: i < 0 ? [] : this.st.demand ? unitForecast(this.st.lines, M, i).map(v => Math.round(v * 100) / 100) : Array.from(fc.F.subarray(i * fc.W, (i + 1) * fc.W), v => Math.round(v * 100) / 100),
+      fy: i < 0 ? [] : this.st.demand ? unitForecast(this.st.lines, M, i, this.missing()).map(v => Math.round(v * 100) / 100) : Array.from(fc.F.subarray(i * fc.W, (i + 1) * fc.W), v => Math.round(v * 100) / 100),
       desc: String((i < 0 ? null : S.description[i]) ?? (k < 0 ? '' : stock!.description[k])), on_hand: k < 0 ? null : stock!.on_hand[k], group: i < 0 ? '' : GROUP_NAMES[S.pattern[i]] ?? '',
       method: i < 0 ? '' : this.st.demand ? 'Average of the last 12 months, recent months count more' : String(fc.used[i]),
       rec: r ? Object.fromEntries(keys.map(k => [k, clean((r as any)[k])])) : null,

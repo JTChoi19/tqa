@@ -253,16 +253,18 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
 console.log('supply checks passed.', JSON.stringify(r.supply.open), r.supply.notes.length, 'notes');
 // the plan that counts requests: more stock value for each request gives more stock and more ready requests, and rare expensive parts get none
 {
-  const S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date'], rows: string[][] = [];
-  const sell = (m: string, q: number, cost: number, months: number[], lines = 1) => months.forEach(k => { for (let j = 0; j < lines; j++) rows.push([m, String(q), String(q * cost), String(q * cost * 1.4), 'G', `${2024 + Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}-${10 + j}`]); });
+  const S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date', 'Order Type'], rows: string[][] = [];
+  const sell = (m: string, q: number, cost: number, months: number[], lines = 1, type = 'Z100') => months.forEach(k => { for (let j = 0; j < lines; j++) rows.push([m, String(q), String(q * cost), String(q * cost * 1.4), 'G', `${2024 + Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}-${10 + j}`, type]); });
   const all = Array.from({ length: 24 }, (_, k) => k);
   sell('OFTEN', 4, 100, all, 5); sell('DEAR', 1, 50000, [14, 21]); sell('NEW', 2, 50, [23], 6); sell('PAIR', 2, 100, all, 2);
+  sell('BODY', 1, 100, all, 3, 'Z201'); sell('OFTEN', 40, 100, all, 1, 'Z201'); // body repair jobs change nothing
   const e: any = new Engine(highs); e.loadTables([T('s.csv', '', S, ...rows)]);
   const plan = (v: number) => { const r = e.run({ request_value: v, review_period: 0.25 }); assert.ok(!r.error, r.error); return { r, S: Object.fromEntries((e.st.plan as any[]).map(p => [p.material, p])) }; };
   const low = plan(2000), mid = plan(20000);
   assert.ok(low.r.headline.value_rec < mid.r.headline.value_rec && low.r.headline.ready_rec < mid.r.headline.ready_rec);
   assert.equal(mid.S.DEAR.S, 0); assert.ok(mid.S.NEW.S >= 2 && mid.S.PAIR.S >= 2 && mid.S.OFTEN.S >= 4);
   assert.ok(Math.abs(mid.S.OFTEN.requests - 5) < 1e-9 && Math.abs(mid.S.OFTEN.mu - 20) < 1e-9);
+  assert.equal(mid.S.BODY.S, 0); assert.equal(e.part('BODY').fy.at(-1), 0);
   const [a, b] = e.whatIf({ request_value: 20000, review_period: 0.25 }, [{ request_value: 2000 }, {}]);
   assert.equal(a.headline.value_rec, low.r.headline.value_rec); assert.equal(b.headline.value_rec, mid.r.headline.value_rec);
   // without a limit, the MILP gives the best level of each part alone; a budget holds, and gives fewer ready requests

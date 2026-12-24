@@ -314,7 +314,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <h2 class="sec">How the planner works</h2>
   <ol class="steps">
     <li><b>Clean the data.</b> The planner removes cancelled lines, nets returns, and finds repeated or empty months.</li>
-    <li><b>Count the requests.</b> One sale line is one customer request. For each part, the planner finds the average number of requests a month in the last 12 months. Recent months count more: each older month has 80% of the weight of the next one. For a new part with 3 requests or more, the average starts at its first sale.</li>
+    <li><b>Count the requests.</b> One sale line is one customer request. Body repair jobs (SAP order type Z201) do not count: the customer waits for the repair, so TQA can order the parts for the job. For each part, the planner finds the average number of requests a month in the last 12 months. Recent months count more: each older month has 80% of the weight of the next one. For a new part with 3 requests or more, the average starts at its first sale.</li>
     <li><b>Find the usual quantities.</b> The planner uses five typical quantities of the sale lines of the part. A request is ready when the shelf has the full quantity.</li>
     <li><b>Select the maximum.</b> More stock serves more requests, but each extra unit helps less. A mixed-integer program (MILP) selects one maximum for each part. The HiGHS solver finds the plan that serves the most requests, when one more request served each month needs no more stock value than the amount in Settings. Thus low-cost parts that sell often come first, and expensive parts that sell rarely get no stock. Critical parts keep a minimum level.</li>
     <li><b>Put parts into groups.</b> The groups use how often a part sells (ADI) and how much the amount changes (CV²). The cut-offs are 1.32 and 0.49 (Syntetos and Boylan). The groups explain the plan. They do not change it.</li>
@@ -786,7 +786,7 @@ function renderPart(d){
     ${r.action?`<p><span class="tag ${TAG[r.action]}">${esc(r.action)}</span></p><p style="font-size:17px;margin:8px 0"><b>New maximum: ${plural(r.S,'unit')}.</b> Now: ${int(r.current_level)}.</p>
     ${r.on_hand!=null?`<p>On hand: <b>${int(r.on_hand)}</b>. ${partLists(d.material,r)}</p>`:''}
     <p>${esc(r.reason)}</p><p class="note">Ready when a customer asks: ${pct(r.fill_rate)}.</p>`:`<p class="note">This part is not in the plan. It did not sell in the planning period.</p>${d.on_hand!=null?`<p>On hand: <b>${int(d.on_hand)}</b>.</p>`:''}`}
-    ${d.y.length?`<div class="fig" id="figPart" style="min-height:220px"></div><p class="note">Grey bars: units sold each month. Black line: forecast (${esc(d.method)}).</p>`:'<p class="note">The sales files have no sale of this part.</p>'}`;
+    ${d.y.length?`<div class="fig" id="figPart" style="min-height:220px"></div><p class="note">Grey bars: units sold each month. Black line: expected units a month without body repair jobs (${esc(d.method)}).</p>`:'<p class="note">The sales files have no sale of this part.</p>'}`;
   if(d.y.length)svgHistory('figPart',d);
 }
 

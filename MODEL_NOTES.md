@@ -72,6 +72,7 @@ This rule belongs to the thesis model. The website replaced it with the plan bel
 
 ### Plan that counts requests (2026-12-24)
 `engine/src/requests.ts` makes the candidate levels, and the MILP in `optimization.ts` selects one for each part. One sale line is one customer request.
+* **No body repair jobs.** Order type Z201 is left out of the requests, the quantities and the variance. These jobs are open for weeks, so the parts can be ordered for the job. The Clear page, the part groups and the movement checks still use all sales.
 * **Requests a month (λ).** Weighted average of the last 12 months; each older month has 80% of the weight of the next. A new part with 3 weighted requests or more starts at its first sale. A month with no sales data gets the average of the months before and after.
 * **Quantities.** Five points (10%, 30%, 50%, 70%, 90%) of the sale line quantities of the part. A request is ready when the shelf has the full quantity.
 * **Demand D** in P = lead time + R/2: mean λ·P·E(Q), variance the larger of λ·P·E(Q²) + Var(λ)·(P·E(Q))² and the residual variance of the 12-month average × P. Poisson, or negative binomial when the variance is more than the mean.
