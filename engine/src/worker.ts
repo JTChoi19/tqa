@@ -84,14 +84,6 @@ const api: Record<string, (...a: any[]) => any> = {
     return r;
   },
   clear_supply() { return engine!.clearSupply(); },
-  async load_vehicles(files: { name: string; data: ArrayBuffer }[]) { return engine!.loadVehicles(await readTables(files)); },
-  async load_demo_vehicles() {
-    return engine!.loadVehicles([{ file: 'demo_vehicle_sales.csv', sheet: '', rows: parseCsv(await getText('data/demo_vehicle_sales.csv')) }], true);
-  },
-  vehicles(s: any) { return engine!.vehicleReport(s); },
-  forecast_snapshot(label: string) { return engine!.forecastSnapshot(label); },
-  forecast_check(snap: any, holdout: number) { progress('Checking the forecast…'); return engine!.forecastCheck(snap, holdout); },
-  forecast_csv(snap: any, holdout: number) { return engine!.forecastCsv(snap, holdout); },
   async load_demo() {
     const text = await getText('data/demo_sales.csv');
     const r: any = engine!.loadTables([{ file: 'demo_sales.csv', sheet: '', rows: parseCsv(text) }], true);
@@ -101,7 +93,7 @@ const api: Record<string, (...a: any[]) => any> = {
   async load_demo_stock() { return engine!.loadStock(await getText('data/demo_stock.csv')); },
   load_stock(text: string) { return engine!.loadStock(text); },
   run(settings: Record<string, unknown>) { progress('Calculating the stock levels…'); return engine!.run(settings); },
-  parts(f: any) { return engine!.parts(f); },
+  find(q: string) { return engine!.find(q); },
   part(m: string) { return engine!.part(m); },
   plan_csv() { return engine!.planCsv(); },
   dead(s: any) { return engine!.dead(s); },
@@ -113,16 +105,9 @@ const api: Record<string, (...a: any[]) => any> = {
   order_csv() { return engine!.orderCsv(); },
   stop_list(s: any) { return engine!.stopList(s); },
   old_stock() { return engine!.oldStock(); },
-  ret(s: any) { return engine!.ret(s); },
-  ret_parts(f: any, s: any) { return engine!.retParts(f, s); },
-  ret_csv(f: any, s: any) { return engine!.retCsv(f, s); },
   what_if(base: any, variants: any[]) { progress('Calculating the what-if plans…'); return engine!.whatIf(base, variants); },
   mix(s: any) { return engine!.mix(s); },
-  mix_parts(f: any, s: any) { return engine!.mixParts(f, s); },
-  mix_csv(f: any, s: any) { return engine!.mixCsv(f, s); },
   flags(s: any) { return engine!.flags(s); },
-  pms(s: any, r: any) { return engine!.pms(s, r); },
-  pms_csv(s: any, r: any) { return engine!.pmsCsv(s, r); },
   analyst(b: any) { if (b?.run) progress('Testing the plan on past months…'); return engine!.analyst(b); },
 };
 

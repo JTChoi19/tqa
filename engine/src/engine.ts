@@ -6,14 +6,10 @@ import { applyCap, buildCandidates, evaluateLevels, fillOneDay, makeParams, solv
 import { build as buildRec, classify, reason, GROUP_NAMES, type PlanT } from './recommend';
 import { compare } from './simulation';
 import { partPhi } from './fleet';
-import { retention, retList, RET_COLS, type RetResult } from './retention';
-import { snapshotOf, holdoutSnapshot, checkForecast, CHECK_COLS, type Snapshot } from './forecastcheck';
-import { readVehicleSales, saleToService } from './vehsales';
 import { deadStock, deadSummary, deadList, clearRows, recentRows, countRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
-import { salesMix, mixList, MIX_COLS, type MixResult } from './classes';
+import { salesMix } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
-import { pmsParts, PMS_COLS } from './pmsparts';
 import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, receivedIn, DAYS_PER_MONTH, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
 import { oldStock } from './oldstock';
 import { openList, OPEN_COLS, ORDER_COLS, orderRows, supplyPage, supplySummary, type OpenFilter } from './supplypage';
@@ -49,7 +45,7 @@ export class Engine {
     try { d = buildFromTables(tables); } catch (e: any) { return { error: String(e.message || e) }; }
     const caps = d.capabilities;
     const phi = caps.has_customer ? partPhi(d.lines, d.monthly) : new Float64Array(d.monthly.parts.length);
-    this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null, ret: null, veh: this.st.vehDemo ? null : this.st.veh ?? null };
+    this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null };
     if (sp.supply.length || this.supplyFiles.size) {
       const r = this.loadSupply(sp.supply, demo);
       return { caps, audit: d.audit, source: 'upload', supply: r.supply, stock: r.stock };
@@ -97,7 +93,6 @@ export class Engine {
       for (let i = 0; i < n; i++) M.X[i * T + t] = got ? Math.max(got.get(M.parts[i]) ?? 0, 0) : ST.average[k][i];
     });
     ST.audit.missing_months_from_receipts = from;
-    ST.mix = null;
   }
 
   loadStock(text: string) {
@@ -259,20 +254,18 @@ export class Engine {
     });
   }
 
-  parts(f: { action?: string; group?: string; list?: string; q?: string } = {}) {
-    let t: PlanT[] = this.st.plan;
-    if (f.action && f.action !== 'All') t = t.filter(r => r.action === f.action);
-    if (f.group && f.group !== 'All') t = t.filter(r => r.group === f.group);
-    if (f.list === 'order' && this.st.hasStock) t = t.filter(r => (r.order_qty ?? 0) > 0);
-    if (f.list === 'clear') t = t.filter(r => r.dispose_qty > 1e-6);
-    const q = (f.q || '').trim().toUpperCase();
-    if (q) t = t.filter(r => r.material.toUpperCase().includes(q) || (r.description ?? '').toUpperCase().includes(q));
-    const rows = t.map(r => ({ r, change: r.S - r.current_level })).sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
-    const cols = ['description', 'group_name', 'action', 'current_level', 'S', 'change', 'mu', 'fill_rate']
-      .concat(this.st.hasOnHand ? ['on_hand'] : [], this.st.hasStock ? ['order_qty'] : [], ['dispose_qty']);
+  /** Parts whose number or name has the text: all parts in the sales files and in the stock file. The exact number comes first. */
+  find(text: string) {
+    const q = text.trim().toUpperCase(), stock = this.supply?.stock, name = new Map<string, string>(), hand = new Map<string, number>();
+    stock?.parts.forEach((p, i) => { name.set(p, stock.description[i]); hand.set(p, stock.on_hand[i]); });
+    (this.st.S as Seg).parts.forEach((p, i) => { if (this.st.S.description[i]) name.set(p, String(this.st.S.description[i])); else if (!name.has(p)) name.set(p, ''); });
+    const st: Stock | null = this.st.stock;
+    if (!stock && st?.cols.on_hand) st.parts.forEach((p, i) => { hand.set(p, st.cols.on_hand[i] as number); if (!name.has(p)) name.set(p, ''); });
+    const rank = (p: string) => (p.toUpperCase() === q ? 0 : p.toUpperCase().startsWith(q) ? 1 : 2);
+    const hit = q ? [...name].filter(([p, d]) => p.toUpperCase().includes(q) || d.toUpperCase().includes(q)).sort((a, b) => rank(a[0]) - rank(b[0]) || cmpStr(a[0], b[0])) : [];
     return {
-      total: rows.length,
-      rows: split(['material', ...cols], rows.slice(0, 300).map(({ r, change }) => [r.material, ...cols.map(c => (c === 'change' ? change : (r as any)[c]))])),
+      total: hit.length,
+      rows: split(['material', 'description', ...(hand.size ? ['on_hand'] : [])], hit.slice(0, 50).map(([p, d]) => [p, d, ...(hand.size ? [hand.get(p) ?? 0] : [])])),
     };
   }
 
@@ -282,13 +275,14 @@ export class Engine {
     const r = (this.st.plan as PlanT[]).find(x => x.material === material);
     const keys = ['action', 'current_level', 'S', 'mu', 'fill_rate', 'reason']
       .concat(this.st.hasOnHand ? ['on_hand'] : [], this.st.hasStock ? ['order_qty'] : [], ['dispose_qty']);
+    const stock = this.supply?.stock, k = stock ? stock.parts.indexOf(material) : -1; // a part without sales can still be in the stock file
     const clean = (v: unknown) => (typeof v === 'number' && Number.isNaN(v) ? null : v ?? null);
     return {
       material,
       x: M.periods.map(perStr), y: i < 0 ? [] : Array.from(M.X.subarray(i * M.T, (i + 1) * M.T)),
       fx: [...M.periods, M.periods[M.T - 1] + 1].map(perStr),
       fy: i < 0 ? [] : Array.from(fc.F.subarray(i * fc.W, (i + 1) * fc.W), v => Math.round(v * 100) / 100),
-      desc: i < 0 ? '' : String(S.description[i] ?? ''), group: i < 0 ? '' : GROUP_NAMES[S.pattern[i]] ?? '',
+      desc: String((i < 0 ? null : S.description[i]) ?? (k < 0 ? '' : stock!.description[k])), on_hand: k < 0 ? null : stock!.on_hand[k], group: i < 0 ? '' : GROUP_NAMES[S.pattern[i]] ?? '',
       method: i < 0 ? '' : String(fc.used[i]),
       rec: r ? Object.fromEntries(keys.map(k => [k, clean((r as any)[k])])) : null,
     };
@@ -299,7 +293,7 @@ export class Engine {
     const cols: [string, keyof PlanT][] = [['description', 'description'], ['group_name', 'group_name'], ['action', 'action'],
       ['current_level', 'current_level'], ['recommended_max', 'S'], ['forecast_per_month', 'mu'], ['ready_when_asked', 'fill_rate'], ['reason', 'reason']];
     if (this.st.hasOnHand) cols.push(['on_hand', 'on_hand']);
-    if (this.st.hasStock) cols.push(['order_qty', 'order_qty']);
+    if (this.st.hasStock) cols.push(['units_below_new_maximum', 'order_qty']);
     cols.push(['dispose_qty', 'dispose_qty']);
     const cell = (v: unknown) => {
       if (v == null || (typeof v === 'number' && Number.isNaN(v))) return '';
@@ -347,123 +341,21 @@ export class Engine {
     return toCsv(head, countRows(this.deadRes(s)).map((r, i) => [i + 1, r.material, r.description, r.group, r.on_hand, r.unit_cost, r.value, r.last_sale, r.last_receipt, '', '', '', '', '']));
   }
 
-  // ---- customer retention (PMS returns) ----
-  private retRes(s: Record<string, any> = {}): RetResult {
-    const ST = this.st, key = JSON.stringify(s);
-    if (!ST.ret || ST.retKey !== key) { ST.ret = retention(ST.lines, s); ST.retKey = key; }
-    return ST.ret;
-  }
-
-  ret(s: Record<string, any> = {}) {
-    const { rows, ...r } = this.retRes(s) as any;
-    r.models = [...new Set((rows as any[]).map(x => x.model).filter(Boolean))].sort(cmpStr);
-    return r;
-  }
-
-  retParts(f: Record<string, string> = {}, s: Record<string, any> = {}) {
-    const l = retList(this.retRes(s), f);
-    return { total: l.total, rows: split(RET_COLS.map(c => c[0]), l.rows.slice(0, 300).map(r => RET_COLS.map(([, k]) => r[k]))) };
-  }
-
-  retCsv(f: Record<string, string> = {}, s: Record<string, any> = {}): string {
-    return toCsv(RET_COLS.map(c => c[0]), retList(this.retRes(s), f).rows.map(r => RET_COLS.map(([, k]) => r[k])));
-  }
-
-  // ---- forecast check ----
-  forecastSnapshot(label: string): Snapshot { return snapshotOf(this.st.monthly, this.st.fc, this.st.sigma, label); }
-
-  private check(snap: Snapshot | null) {
-    const ST = this.st, S = ST.S;
-    if (!snap) return null;
-    return checkForecast(ST.monthly, snap, S.description, S.pattern, S.unit_cost);
-  }
-
-  forecastCheck(snap: Snapshot | null, holdout = 0) {
-    const ST = this.st;
-    if (holdout > 0) snap = holdoutSnapshot(ST.monthly, ST.master, holdout, ST.beta ?? 0.1);
-    const c: any = this.check(snap);
-    if (!c) return { ok: false, why: 'The data has too few months for this test.' };
-    if (c.ok) c.drift = split(CHECK_COLS.map(x => x[0]), c.drift.slice(0, 300).map((r: any) => CHECK_COLS.map(([, k]) => r[k])));
-    return c;
-  }
-
-  forecastCsv(snap: Snapshot | null, holdout = 0): string {
-    const ST = this.st;
-    if (holdout > 0) snap = holdoutSnapshot(ST.monthly, ST.master, holdout, ST.beta ?? 0.1);
-    const c: any = this.check(snap);
-    if (!c || !c.ok) return '';
-    return toCsv(CHECK_COLS.map(x => x[0]), c.drift.map((r: any) => CHECK_COLS.map(([, k]) => r[k])));
-  }
-
-  // ---- vehicle sales: from sale to first service ----
-  loadVehicles(tables: RawTable[], demo = false) {
-    const v = readVehicleSales(tables);
-    if (!v.sales.length) { this.st.veh = null; return { error: 'No vehicles found. The file needs a Frame # (VIN) or a CS No. column. ' + v.log.join('; ') }; }
-    this.st.veh = v; this.st.vehDemo = demo;
-    return { vehicles: v.sales.length, has_vin: v.has_vin, has_cs: v.has_cs, log: v.log };
-  }
-
-  vehicleReport(s: Record<string, any> = {}) {
-    if (!this.st.veh || !this.st.lines) return null;
-    return saleToService(this.st.lines, this.st.veh, Number.isFinite(s.min_months) ? s.min_months : 3);
-  }
-
   /** Line sales and cost for the money pages (the pipeline rebuilds them when the file gives unit values, see amounts.ts). */
   amounts(): Amounts {
     if (!this.st.amounts) this.st.amounts = lineAmounts(this.st.lines, this.st.audit ?? {});
     return this.st.amounts;
   }
 
-  // ---- sales mix: Pareto, ABC-XYZ and margin ----
-  private mixRes(s: Record<string, any> = {}): MixResult {
-    const ST = this.st, key = JSON.stringify(s);
-    if (!ST.mix || ST.mixKey !== key) { ST.mix = salesMix(ST.lines, this.amounts(), ST.monthly, ST.master.description, s); ST.mixKey = key; }
-    return ST.mix;
-  }
-
+  // ---- part classes (ABC-XYZ) ----
   mix(s: Record<string, any> = {}) {
-    const { rows, ...m } = this.mixRes(s) as any;
-    m.top = split(MIX_COLS.map(c => c[0]), (rows as any[]).slice(0, 20).map(r => MIX_COLS.map(([, k]) => r[k])));
-    return m;
-  }
-
-  mixParts(f: Record<string, string> = {}, s: Record<string, any> = {}) {
-    const l = mixList(this.mixRes(s), f);
-    return { total: l.total, rows: split(MIX_COLS.map(c => c[0]), l.rows.slice(0, 300).map(r => MIX_COLS.map(([, k]) => r[k]))) };
-  }
-
-  mixCsv(f: Record<string, string> = {}, s: Record<string, any> = {}): string {
-    return toCsv(MIX_COLS.map(c => c[0]), mixList(this.mixRes(s), f).rows.map(r => MIX_COLS.map(([, k]) => r[k])));
+    const ST = this.st;
+    return salesMix(ST.lines, this.amounts(), ST.monthly, s);
   }
 
   // ---- data check ----
   flags(s: Record<string, any> = {}) {
     return dataFlags(this.st.lines, this.amounts(), this.st.monthly, this.st.audit ?? {}, this.st.master.description, s);
-  }
-
-  // ---- R6: parts for the coming PMS visits ----
-  private pmsRes(s: Record<string, any> = {}, r: Record<string, any> = {}) {
-    const ST = this.st, key = JSON.stringify([s, r]);
-    if (!ST.pms || ST.pmsKey !== key) {
-      const fc: Fc = ST.fc, M: Monthly = ST.monthly;
-      const f = new Map(M.parts.map((p, i) => [p, fc.next[i]])), d = new Map(M.parts.map((p, i) => [p, String(ST.master.description[i] ?? '')]));
-      ST.pms = pmsParts(ST.lines, this.retRes(r), f, d, s); ST.pmsKey = key;
-    }
-    return ST.pms;
-  }
-
-  pms(s: Record<string, any> = {}, r: Record<string, any> = {}) {
-    const { rows, ...o } = this.pmsRes(s, r) as any;
-    if (!o.ok) return o;
-    o.top = split(PMS_COLS.map(c => c[0]), (rows as any[]).slice(0, 300).map(x => PMS_COLS.map(([, k]) => x[k])));
-    o.parts = rows.length;
-    return o;
-  }
-
-  pmsCsv(s: Record<string, any> = {}, r: Record<string, any> = {}): string {
-    const o: any = this.pmsRes(s, r);
-    if (!o.ok) return '';
-    return toCsv(PMS_COLS.map(c => c[0]), o.rows.map((x: any) => PMS_COLS.map(([, k]) => x[k])));
   }
 
   // ---- order page: parts to order, late deliveries, parts not to order again ----
