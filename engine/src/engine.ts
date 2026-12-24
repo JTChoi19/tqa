@@ -220,7 +220,8 @@ export class Engine {
         : ruleLevel(cand.S[row.cand], S.demand_months[q], u?.requests ?? 0, u?.usual ?? 0, inp.unit_cost[i], inp.pack_size ? or0(inp.pack_size[i]) : 0, !!inp.critical?.[i], rule);
       levels[i] = x.S; effect[i] = x.effect;
     }
-    const months = (i: number) => Pi[i] - p.review_period / 2, ready = new Float64Array(N), shelf = new Float64Array(N);
+    // a request waits half of the time between orders before the next order goes out, and one day or more
+    const months = (i: number) => Pi[i] - p.review_period + Math.max(p.review_period / 2, 1 / DAYS_PER_MONTH), ready = new Float64Array(N), shelf = new Float64Array(N);
     if (dem) {
       const at = inp.parts.map(m => mIdx.get(m)), scope = Math.trunc(s.scope ?? 12), rate = Float64Array.from(at, q => (q === undefined ? 0 : dem.rate[q]));
       const rc = requestCandidates(N, i => {

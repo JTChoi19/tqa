@@ -33,7 +33,7 @@ The website uses only R, L, r, r_s, ω, the critical floor, the salvage value an
 
 | Input | Default |
 |---|---|
-| Review period R | 0.25 month (one week) |
+| Review period R | 1 day on the website (setting: days between two stock checks). It was one week |
 | Lead time L | 1 month, used only when no orders and receipts are loaded |
 | Capital cost r | 12% |
 | Storage r_s | 5% |
@@ -75,7 +75,7 @@ This rule belongs to the thesis model. The website replaced it with the plan bel
 * **No body repair jobs.** Order type Z201 is left out of the requests, the quantities and the variance. These jobs are open for weeks, so the parts can be ordered for the job. The Clear page, the part groups and the movement checks still use all sales.
 * **Requests a month (λ).** Weighted average of the last 12 months; each older month has 80% of the weight of the next. A new part with 3 weighted requests or more starts at its first sale. A month with no sales data gets the average of the months before and after.
 * **Quantities.** Five points (10%, 30%, 50%, 70%, 90%) of the sale line quantities of the part. A request is ready when the shelf has the full quantity.
-* **Demand D** in P = lead time + R/2: mean λ·P·E(Q), variance the larger of λ·P·E(Q²) + Var(λ)·(P·E(Q))² and the residual variance of the 12-month average × P. Poisson, or negative binomial when the variance is more than the mean.
+* **Demand D** in P = lead time + the larger of R/2 and one day: mean λ·P·E(Q), variance the larger of λ·P·E(Q²) + Var(λ)·(P·E(Q))² and the residual variance of the 12-month average × P. Poisson, or negative binomial when the variance is more than the mean.
 * **Goal.** Maximise Σ V·λ·β(S) − c·H(S) over the selected levels, with β(S) = mean over Q of P(D ≤ S − Q) and H(S) = E(S − D)⁺. V is `request_value`: the most stock value to keep, to serve one more request each month (₱20,000). It replaces the 95% target, the share of lost sales, the cost of a wait and the ₱10,000 limit. TQA can choose V without the values that it does not know.
 * The budget, volume and line limits of the MILP still work (off by default). Without them, no limit connects the parts, and the MILP gives the best level of each part alone. The supply check tests this. With a budget and a very high V, the plan serves the most requests for that budget.
 * Critical parts keep `critical_floor` or more, and levels are rounded to the pack size.

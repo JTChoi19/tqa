@@ -1,4 +1,5 @@
 // Plain-language decisions from the plan (port of tqa/recommend.py). Wording follows ASD-STE100.
+import { DAYS_PER_MONTH } from './supply';
 import type { RuleEffect } from './stockrule';
 import { commas, fixed, fmtG, median } from './util';
 
@@ -62,8 +63,14 @@ export interface PlanT {
 }
 
 const MAX_COVER = 12;
-/** 0.25 months in the settings means one week. */
-export const reviewText = (m: number) => (m === 0.25 ? 'week' : m === 0.5 ? '2 weeks' : `${fmtG(m)} month${m !== 1 ? 's' : ''}`);
+/** 0.25 months means one week. The page gives the time in days, so a number of full days has its own text. */
+export function reviewText(m: number): string {
+  if (m === 0.25) return 'week';
+  if (m === 0.5) return '2 weeks';
+  const d = m * DAYS_PER_MONTH, n = Math.round(d);
+  if (d < 31 && n > 0 && Math.abs(d - n) < 1e-6) return n === 1 ? 'day' : n === 7 ? 'week' : `${n} days`;
+  return `${fmtG(m)} month${m !== 1 ? 's' : ''}`;
+}
 const coverText = (m: number) => (m < 1 ? `${Math.max(1, Math.round(m * 30))} days` : `${fixed(m, 1)} months`);
 const unitRule = (u: number) => `Keep about ${fmtG(Math.ceil(u))} unit${Math.ceil(u) !== 1 ? 's' : ''} of each part on the shelf. `;
 
