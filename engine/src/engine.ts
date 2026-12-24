@@ -6,7 +6,7 @@ import { applyCap, buildCandidates, evaluateLevels, fillOneDay, makeParams, solv
 import { build as buildRec, classify, reason, GROUP_NAMES, type PlanT } from './recommend';
 import { compare } from './simulation';
 import { partPhi } from './fleet';
-import { deadStock, deadSummary, deadList, clearRows, recentRows, countRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
+import { deadStock, deadSummary, deadList, clearRows, recentRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
 import { salesMix } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
@@ -336,13 +336,6 @@ export class Engine {
 
   private deadRows(rows: any[]) {
     return split(DEAD_CSV_COLS.map(c => c[0]), rows.map(r => DEAD_CSV_COLS.map(([, k]) => r[k])));
-  }
-
-  /** The count sheet: what SAP says is on the shelf, with empty columns to write the count. */
-  countCsv(s: Record<string, any> = {}): string {
-    const head = ['no', 'material', 'description', 'material_group', 'on_hand_in_sap', 'unit_cost', 'stock_value', 'last_sale_month', 'last_receipt_month',
-      'shelf_location', 'units_counted', 'condition', 'counted_by', 'notes'];
-    return toCsv(head, countRows(this.deadRes(s)).map((r, i) => [i + 1, r.material, r.description, r.group, r.on_hand, r.unit_cost, r.value, r.last_sale, r.last_receipt, '', '', '', '', '']));
   }
 
   /** Line sales and cost for the money pages (the pipeline rebuilds them when the file gives unit values, see amounts.ts). */

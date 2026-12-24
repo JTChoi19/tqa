@@ -129,9 +129,9 @@ body:has(dialog[open]){overflow:hidden}
 .band.small{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center}.band.small p{flex:1 1 420px;margin:0}
 .total{position:sticky;bottom:0;z-index:4;background:var(--bg);border-top:2px solid var(--ink);padding:12px 0;margin-top:20px;display:flex;flex-wrap:wrap;gap:8px 48px;align-items:center}
 .total span,.total i{display:block;font-style:normal;font-size:14px;color:var(--mut)}.total b{display:block;font-size:24px;font-weight:600;line-height:1.2}.total .btn{margin-left:auto}
-#clearTab select,#clearTab input{max-width:230px}#clearTab .why{margin-top:6px}
-html:has(#clear:not([hidden])){scroll-padding-bottom:110px}
-@media(max-width:600px){.total{position:static}html:has(#clear:not([hidden])){scroll-padding-bottom:0}}
+#clearTab select,#clearTab input{max-width:230px}#clearTab .why{margin-top:6px}#cntTab input{max-width:110px}.off{color:#c40818}#cntTab td{vertical-align:middle}
+html:has(:is(#clear,#count):not([hidden])){scroll-padding-bottom:110px}
+@media(max-width:600px){.total{position:static}html:has(:is(#clear,#count):not([hidden])){scroll-padding-bottom:0}}
 .sheet-mode main>section{display:none!important}.sheet-mode #sheet{display:block!important}
 #sheet h1{font-size:22px}#sheet h2{font-size:15px;margin:14px 0 6px}#sheet p{margin:6px 0}#sheet table{font-size:11px}#sheet th,#sheet td{padding:4px 6px}#sheet tr{break-inside:avoid}#sheet thead{display:table-header-group}#sheet th{position:static}
 .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:40px;break-inside:avoid}.sign div{border-top:1px solid #000;padding-top:4px;font-size:12px}
@@ -232,7 +232,16 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <!-- ============ COUNT ============ -->
 <section id="count" hidden>
   <div class="hero"><h1 id="cntHead">Count</h1><p id="cntSub"></p></div>
-  <div class="row" id="cntBtns" style="margin-top:24px"><button type="button" class="btn" id="dlCnt" hidden>Download the count sheet (CSV)</button><button type="button" class="btn sec" id="copyCnt">Copy the count sheet (CSV)</button><span class="note" id="cntNote" role="status"></span></div>
+  <div id="cntView" hidden>
+    <div class="row" style="margin-top:20px"><button type="button" class="btn sec" id="cntPrint">Print this list for the shelf</button><span class="note">The print does not show the SAP number, so the count is independent.</span></div>
+    <div class="scroll"><table class="stack" id="cntTab"></table></div>
+    <div class="total"><div><span>Counted in this list</span><b id="cntDone"></b></div><div><span>Different from SAP</span><b id="cntDiff"></b></div><button type="button" class="btn" id="cntNext"></button></div>
+    <p class="vh" id="cntSay" role="status"></p>
+    <h2 class="sec">All counts</h2>
+    <p class="sub" id="cntAll"></p>
+    <div class="row"><button type="button" class="btn sec" id="dlCnt" hidden>Download the counts (CSV)</button><button type="button" class="btn sec" id="copyCnt">Copy the counts (CSV)</button><button type="button" class="btn link" id="cntReset">Delete all counts</button><span class="note" id="cntNote" role="status"></span></div>
+    <p class="note" id="cntKeep"></p>
+  </div>
 </section>
 
 <section id="order" hidden>
@@ -308,6 +317,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <li><b>Delivery time.</b> When orders and receipts are loaded, the planner uses the days in which 9 of 10 order lines arrive. A part with 10 or more order lines in the last 12 months has its own time. The other parts use the time for all parts. A part with 3 to 9 lines uses its own usual time if that is longer.</li>
     <li><b>Summary page.</b> With the stock month file, stock that does not move is stock with no net use in the last 6 full months. A sale is from old stock when the part last came in more than 6 months before the month of the sale, or when the receipts do not show the part.</li>
     <li><b>Order page.</b> A part is fast-moving when it sold in half of the months or more. A part with use in half of the last 6 months of the stock file is also fast-moving when the sales files show less than half of that use. A part is in the list when it has no stock, or less stock than the use during the delivery time, and the open orders are not enough. The quantity brings the part to the new maximum. Without a stock plan for the part, the quantity is the average use during the delivery time and the time between orders. A quantity of 10 units or more that is also more than 2 months of use has a note, because TMP can reject it. An order line is late when it is open for more days than 9 of 10 order lines need, and old after 90 days.</li>
+    <li><b>Count page.</b> Each list has up to five parts from the order list that SAP shows as empty, the largest order cost first. The other parts are the parts on the Clear page, the largest stock value first. When one group is finished, the other group fills the list. A count is valid until SAP shows a different number of units, unless that number is the counted number.</li>
     <li><b>Cost of a shortage.</b> Cost = share of lost sales × lost margin + share of waits × extra cost of a wait. TQA has not confirmed these two values.</li>
   </ol>
   <div class="msg" id="howEmpty"><a href="#load">Load your files</a> to see the test results and the part groups.</div>
@@ -355,7 +365,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <label>Months between orders (0.25 = one week)<input type="number" id="m_review_period" value="0.25" step="0.25" min="0.25" max="12"></label>
     <label>Not confirmed: sales lost when a part is not in stock (%)<input type="number" id="pct_lost" value="50" step="5" min="0" max="100"></label>
     <label>Not confirmed: extra cost when the customer waits (% of part cost)<input type="number" id="pct_emergency_premium" value="2" step="0.5" min="0" max="1000"></label>
-    <label>Parts on the count sheet<input type="number" id="d_count_parts" value="300" min="10" max="5000" step="1"></label>
+    <label>Parts to count each day<input type="number" id="n_per_day" value="25" min="5" max="200"></label>
   </div>
   <div class="row" style="margin-top:20px"><button type="button" class="btn" id="apply">Apply settings</button><button type="button" class="btn sec" id="reset">Use default values</button><span class="note" id="setNote" role="status"></span></div>
   <details><summary>Fixed values</summary><p class="note">The planner also uses these values. They are the same for each plan. The cost values are assumed.</p><div class="scroll"><table class="stack" id="fixedTab"></table></div></details>
@@ -525,10 +535,58 @@ function renderDead(){
   $('freshNote').textContent=d.fresh?.parts?`Not in this list: ${plural(d.fresh.parts,'new part')} (${peso(d.fresh.value)}) that first came in during the last 12 months. It is too early to say that they do not sell.`:'';
 }
 /* ----- count ----- */
-function renderCount(){const d=DEAD,C=d?.has_on_hand?d.count:null;$('cntBtns').hidden=!C?.parts;
-  if(!C){$('cntHead').textContent='Load the stock month file to see what to count.';$('cntSub').innerHTML='It gives the units on the shelf in SAP. <a href="#load">Load your files</a>.';return}
-  $('cntHead').textContent=C.parts?`Count ${plural(C.parts,'part')} on the shelf.`:'There is no part to count.';
-  $('cntSub').textContent=C.parts?`These parts do not sell, and they hold ${pct(C.value/Math.max(d.stuck_value,1))} of the value of such parts. The largest value is first. Count them before management approves a decision on the Clear page.`:'Every part on the shelf sells, is in use, or is new.'}
+/* COUNTS: done = part number -> {n: units counted, sap: units in SAP at that time, at: day}, list = the parts to count now.
+   A list has first a few parts to order that SAP shows as empty, then the dead stock with the largest value. */
+const EMPTY_FIRST=5;
+let COUNTS={done:{},list:[]};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+/* All parts to count, in order of value for each reason. */
+function toCount(){const order=(LISTS.order?.rows||[]).filter(r=>r.on_hand<=0).map(r=>({m:r.material,name:r.description,sap:r.on_hand,cost:r.unit_cost,why:'To order. SAP shows none.'}));
+  return {order,clear:CLEAR.filter(r=>r.hand>0).map(r=>({m:r.m,name:r.name,sap:r.hand,cost:r.cost,value:r.value,why:'Does not sell'}))}}
+/* A count stays correct while SAP shows the same number as then, or shows the counted number after a correction. */
+const countOf=r=>{const c=COUNTS.done[r.m];return c&&(c.sap===r.sap||c.n===r.sap)?c:null};
+function newList(){const {order,clear}=toCount(),open=a=>a.filter(r=>!countOf(r)),per=+applied('n_per_day'),o=open(order),c=open(clear);
+  const first=o.slice(0,Math.max(EMPTY_FIRST,per-c.length)),l=[...first,...c].slice(0,per);COUNTS.list=l.map(r=>r.m)}
+const countRows=()=>{const {order,clear}=toCount(),all=new Map([...order,...clear].map(r=>[r.m,r]));return COUNTS.list.map(m=>all.get(m)).filter(Boolean)};
+const diffText=(n,sap)=>n===sap?'Matches SAP':`${int(Math.abs(n-sap))} ${n>sap?'more':'less'} than SAP`;
+function renderCount(){const H=RUN&&DEAD?.has_on_hand;$('cntView').hidden=!H;
+  if(!H){$('cntHead').textContent='Load the stock month file to see what to count.';$('cntSub').innerHTML='It gives the units on the shelf in SAP. <a href="#load">Load your files</a>.';return}
+  let rows=countRows();
+  /* A finished list from an earlier day, or a list for other files, gives a new list. */
+  if(!rows.length||rows.length<COUNTS.list.length||rows.every(r=>countOf(r)&&countOf(r).at<today())){newList();rows=countRows()}
+  const {order,clear}=toCount(),val=a=>a.reduce((x,r)=>x+(r.value||0),0),dead=rows.filter(r=>r.value!=null),empty=rows.length-dead.length,per=+applied('n_per_day'),left=clear.filter(r=>!countOf(r)).length+order.filter(r=>!countOf(r)).length;
+  $('cntView').hidden=!rows.length;
+  $('cntHead').textContent=rows.length?`Count ${plural(rows.length,'part')} today.`:'There is no part to count.';
+  $('cntSub').textContent=rows.length?[empty?`${int(empty)} ${empty===1?'is':'are'} on the order list, but SAP shows none on the shelf. Check before you order.`:'',dead.length?`${int(dead.length)} ${dead.length===1?'does':'do'} not sell and ${dead.length===1?'holds':'hold'} ${peso(val(dead))}. Count before management approves a decision.`:''].filter(Boolean).join(' '):left?'':'All parts are counted.';
+  $('cntTab').innerHTML=`<thead><tr>${['Part number','Name','Why','SAP says','You counted','Result'].map((h,i)=>`<th scope="col"${i===3?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>{const c=countOf(r),m=esc(r.m);
+    return `<tr data-m="${m}"><td style="white-space:nowrap"><b>${m}</b></td><td>${esc(r.name)}</td><td>${r.why}</td><td class="n">${int(r.sap)}</td><td><input type="text" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Units counted of ${m}" value="${c?c.n:''}"></td><td class="res">${countCell(r,c)}</td></tr>`}).join('')}</tbody>`;
+  $('cntNext').textContent=`Show the next ${int(per)} parts`;countSums()}
+const countCell=(r,c)=>!c?'Not counted':c.n===r.sap?'Matches SAP':`<b class="off">${diffText(c.n,r.sap)}</b>`;
+function countSums(){const rows=countRows(),done=rows.filter(countOf),{order,clear}=toCount(),all=[...order,...clear],ok=all.filter(countOf),off=ok.filter(r=>countOf(r).n!==r.sap),val=a=>a.reduce((x,r)=>x+(r.value||0),0),total=val(clear);
+  $('cntDone').textContent=`${int(done.length)} of ${int(rows.length)}`;$('cntDiff').textContent=int(done.filter(r=>countOf(r).n!==r.sap).length);
+  $('cntNext').hidden=!all.some(r=>!countOf(r)&&!COUNTS.list.includes(r.m));
+  const per=+applied('n_per_day'),ten=clear.slice(0,10*(per-Math.min(EMPTY_FIRST,order.length)));
+  $('cntAll').textContent=ok.length?`${int(ok.length)} of ${plural(all.length,'part')} counted. ${int(off.length)} ${off.length===1?'is':'are'} different from SAP. The counted parts hold ${pct(val(ok)/Math.max(total,1))} of the stock value that management must decide on. Correct SAP with the download.`
+    :`There are ${plural(all.length,'part')} to count. The most important are first: about ten days of counting cover ${pct(val(ten)/Math.max(total,1))} of the stock value that management must decide on.`;
+  $('cntKeep').innerHTML=SOURCE==='demo'?'Counts on the demo data are not kept.':$('keep').checked?'This browser keeps your counts.':'Your counts stay until you close or reload the page. To keep them, select "Remember my files and settings" on the <a href="#load">Files</a> page.'}
+function counted(){countSums();$('cntNote').textContent='';renderClearList();if(LISTS.order)renderSupplyPage();if(SOURCE!=='demo')hold('counts',COUNTS)}
+$('cntTab').onchange=e=>{const tr=e.target.closest('tr[data-m]'),r=tr&&countRows().find(x=>x.m===tr.dataset.m);if(!r)return;const v=e.target.value.trim(),cell=tr.querySelector('.res');
+  if(v&&!/^\d+$/.test(v)){e.target.setAttribute('aria-invalid','true');cell.innerHTML='<span class="err">Enter a whole number, for example 0 or 12.</span>';$('cntSay').textContent=`${r.m}: enter a whole number.`;return}
+  e.target.removeAttribute('aria-invalid');if(v)COUNTS.done[r.m]={n:+v,sap:r.sap,at:today()};else delete COUNTS.done[r.m];
+  const c=countOf(r);cell.innerHTML=countCell(r,c);$('cntSay').textContent=c?`${r.m}: ${diffText(c.n,r.sap)}.`:`${r.m}: not counted.`;counted()};
+/* Enter goes to the next part, as in a spreadsheet. */
+$('cntTab').onkeydown=e=>{if(e.key!=='Enter'||!e.target.matches('input'))return;e.preventDefault();const l=[...$('cntTab').querySelectorAll('input')],n=l[l.indexOf(e.target)+1];if(n)n.focus();else $('cntNext').hidden?e.target.blur():$('cntNext').focus()};
+$('cntNext').onclick=()=>{newList();renderCount();counted();scrollTo(0,0);$('cntTab').querySelector('input')?.focus({preventScroll:true})};
+$('cntPrint').onclick=()=>{$('sheet').innerHTML=`<h1>Count list</h1><p>${esc(mon(today()))}.${SOURCE==='demo'?' <b>Fake demo data.</b>':''} Write the units that you find on the shelf. Write 0 if there are none.</p><table><thead><tr>${['No.','Part number','Name','Units counted','Notes'].map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${countRows().map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.m)}</td><td>${esc(r.name)}</td><td></td><td></td></tr>`).join('')}</tbody></table><div class="sign"><div>Counted by, date</div><div>Checked by, date</div></div>`;
+  document.body.classList.add('sheet-mode');window.print()};
+const countCsv=()=>{const {order,clear}=toCount();return [['material','description','units_in_sap','units_counted','difference','value_of_difference','counted_on'],...[...order,...clear].map(r=>[r,countOf(r)]).filter(x=>x[1]).map(([r,c])=>[r.m,r.name,r.sap,c.n,c.n-r.sap,r.cost==null?'':Math.round((c.n-r.sap)*r.cost*100)/100,c.at])].map(r=>r.map(csvCell).join(',')).join('\n')+'\n'};
+const anyCount=()=>{const {order,clear}=toCount();if([...order,...clear].some(countOf))return true;$('cntNote').textContent='Count one part or more first.';return false};
+$('dlCnt').onclick=()=>anyCount()&&download(countCsv(),`tqa_counts_${today()}.csv`,'cntNote','Counts downloaded.',true);
+$('copyCnt').onclick=()=>anyCount()&&copy(countCsv(),'cntNote','Counts copied. Paste them into Excel.');
+$('cntReset').onclick=()=>{const b=$('cntReset'),n=Object.keys(COUNTS.done).length;if(!n){$('cntNote').textContent='There are no counts.';return}
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=`Select again to delete ${plural(n,'count')}`;return}
+  COUNTS={done:{},list:[]};renderCount();counted();b.onblur();$('cntNote').textContent='The counts are deleted.'};
+$('cntReset').onblur=()=>{$('cntReset').dataset.sure='';$('cntReset').textContent='Delete all counts'};
 /* ----- decisions on dead stock ----- */
 /* DECIDED: part number -> {a: action, why: reason to keep, small: marked with the small-parts button}. The user makes every decision. The page only suggests. */
 const ACTIONS=['Scrap','Write off','Discount','Keep'],SMALL=1000;
@@ -536,15 +594,17 @@ let DECIDED={},CLEAR=[],SHOWN=100;
 const clears=r=>DECIDED[r.m]&&DECIDED[r.m].a!=='Keep';
 const isSmall=r=>r.value!=null&&r.value<SMALL&&r.way.startsWith('Scrap');
 async function loadClear(){if(!LIVE||!RUN||!DEAD?.has_on_hand)return;const t=await call('clear_list',deadSettings());if(!t)return;const c=k=>t.columns.indexOf(k);
-  CLEAR=t.data.map(r=>({m:r[0],name:r[c('description')]||'',units:r[c('units_to_decide')],value:r[c('value_to_decide')],sale:r[c('last_sale_month')],got:r[c('last_receipt_month')],way:r[c('suggested_action')],why:r[c('reason')]}));
+  CLEAR=t.data.map(r=>({m:r[0],name:r[c('description')]||'',units:r[c('units_to_decide')],hand:r[c('on_hand')],cost:r[c('unit_cost')],value:r[c('value_to_decide')],sale:r[c('last_sale_month')],got:r[c('last_receipt_month')],way:r[c('suggested_action')],why:r[c('reason')]}));
   SHOWN=100;renderClearList();clearSums()}
 function clearView(){const s=$('cShow').value,q=$('cQ').value.trim().toUpperCase();
   return CLEAR.filter(r=>(s==='all'||(s==='done')===!!DECIDED[r.m])&&(!q||r.m.toUpperCase().includes(q)||r.name.toUpperCase().includes(q)))}
 function renderClearList(){const v=clearView(),rc=!!DEAD?.receipts;
   $('clearTab').innerHTML=`<thead><tr>${['Part number','Name','Units','Value','Last sale'].concat(rc?['Last receipt']:[],['Suggested','Decision']).map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${v.slice(0,SHOWN).map(r=>{const d=DECIDED[r.m],id=esc(r.m);
-    return `<tr data-m="${id}"><td style="white-space:nowrap"><b>${id}</b></td><td>${esc(r.name)}</td><td class="n">${int(r.units)}</td><td class="n">${peso(r.value)}</td><td style="white-space:nowrap">${esc(mon(r.sale||'None'))}</td>${rc?`<td style="white-space:nowrap">${esc(mon(r.got||'None'))}</td>`:''}<td>${esc(r.way)}</td><td class="wide"><select aria-label="Decision for ${id}"><option value="">Choose</option>${ACTIONS.map(a=>`<option${d?.a===a?' selected':''}>${a}</option>`).join('')}</select>${d?.a==='Keep'?keepWhy(r.m):''}</td></tr>`}).join('')}</tbody>`;
+    return `<tr data-m="${id}"><td style="white-space:nowrap"><b>${id}</b></td><td>${esc(r.name)}</td><td class="n">${int(r.units)}${countNote(r)}</td><td class="n">${peso(r.value)}</td><td style="white-space:nowrap">${esc(mon(r.sale||'None'))}</td>${rc?`<td style="white-space:nowrap">${esc(mon(r.got||'None'))}</td>`:''}<td>${esc(r.way)}</td><td class="wide"><select aria-label="Decision for ${id}"><option value="">Choose</option>${ACTIONS.map(a=>`<option${d?.a===a?' selected':''}>${a}</option>`).join('')}</select>${d?.a==='Keep'?keepWhy(r.m):''}</td></tr>`}).join('')}</tbody>`;
   $('cMore').hidden=v.length<=SHOWN;
   $('cNote').textContent=v.length>SHOWN?`The list shows ${int(SHOWN)} of ${plural(v.length,'part')}.`:`${plural(v.length,'part')}.`}
+/* The count from the Count page: SAP can show another number of units than the shelf. */
+const clearCount=r=>countOf({m:r.m,sap:r.hand}),countNote=r=>{const c=clearCount(r);return c?c.n===r.hand?'<br><span class="note">Count matches SAP</span>':`<br><span class="note off">Counted ${int(c.n)}, SAP says ${int(r.hand)}</span>`:''};
 const keepWhy=m=>`<label class="why">Reason to keep<input type="text" maxlength="120" value="${esc(DECIDED[m]?.why||'')}"></label>`;
 function clearSums(){const d=DEAD;if(!d?.has_on_hand)return;
   const on=CLEAR.filter(clears),v=on.reduce((a,r)=>a+(r.value||0),0),kept=CLEAR.filter(r=>DECIDED[r.m]?.a==='Keep').length,nm=d.not_moving,share=x=>nm.total-x>0?`${(100*Math.max(nm.value-x,0)/(nm.total-x)).toFixed(1)}%`:'—';
@@ -571,21 +631,21 @@ $('cReset').onclick=()=>{const n=Object.keys(DECIDED).length;if(!n){$('clearCopy
   DECIDED={};renderClearList();decided();sureOff();$('clearCopyNote').textContent='The decisions are deleted.'};
 const sureOff=()=>{$('cReset').dataset.sure='';$('cReset').textContent='Delete all decisions'};$('cReset').onblur=sureOff;
 const csvCell=v=>{let s=v==null?'':String(v);if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
-const clearCsv=()=>[['material','description','units','value','last_sale_month','last_receipt_month','suggested_action','decision','reason_to_keep'],
-  ...CLEAR.map(r=>[r.m,r.name,r.units,r.value==null?'':Math.round(r.value*100)/100,r.sale,r.got,r.way,DECIDED[r.m]?.a||'',DECIDED[r.m]?.why||''])].map(r=>r.map(csvCell).join(',')).join('\n')+'\n';
+const clearCsv=()=>[['material','description','units','value','last_sale_month','last_receipt_month','suggested_action','decision','reason_to_keep','units_in_sap','units_counted'],
+  ...CLEAR.map(r=>[r.m,r.name,r.units,r.value==null?'':Math.round(r.value*100)/100,r.sale,r.got,r.way,DECIDED[r.m]?.a||'',DECIDED[r.m]?.why||'',r.hand,clearCount(r)?.n??''])].map(r=>r.map(csvCell).join(',')).join('\n')+'\n';
 /* The sheet lists each decided part. The small parts are one line, because the CSV file has them. */
 function approvalSheet(){const on=CLEAR.filter(r=>DECIDED[r.m]),small=on.filter(r=>DECIDED[r.m].small),big=on.filter(r=>!DECIDED[r.m].small),sum=a=>a.reduce((x,r)=>x+(r.value||0),0);
   const tab=(head,rows)=>`<table><thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
   return `<h1>Dead stock approval sheet</h1><p>${esc(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}. ${esc($('dataChip').querySelector('span').textContent)}.${SOURCE==='demo'?' <b>Fake demo data.</b>':''}</p>
   ${tab(['Decision','Parts','Units','Value'],ACTIONS.map(a=>[a,on.filter(r=>DECIDED[r.m].a===a)]).filter(x=>x[1].length).map(([a,g])=>`<tr><td><b>${a}</b></td><td class="n">${int(g.length)}</td><td class="n">${int(g.reduce((x,r)=>x+r.units,0))}</td><td class="n">${peso(sum(g))}</td></tr>`))}
   <p>Stock value that does not move: ${$('tNow').textContent.replace(/^Now: /,'').replace(/%.*/,'%')} now, ${$('tShare').textContent} after this. ${limitText()}.</p>
-  <h2>Parts</h2>${tab(['No.','Part number','Name','Units','Value','Decision','Reason to keep','Units counted'],big.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.m)}</td><td>${esc(r.name)}</td><td class="n">${int(r.units)}</td><td class="n">${peso(r.value)}</td><td>${DECIDED[r.m].a}</td><td>${esc(DECIDED[r.m].why||'')}</td><td></td></tr>`)
+  <h2>Parts</h2>${tab(['No.','Part number','Name','Units','Value','Decision','Reason to keep','Units counted (SAP)'],big.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.m)}</td><td>${esc(r.name)}</td><td class="n">${int(r.units)}</td><td class="n">${peso(r.value)}</td><td>${DECIDED[r.m].a}</td><td>${esc(DECIDED[r.m].why||'')}</td><td class="n">${clearCount(r)?`${int(clearCount(r).n)} (${int(r.hand)})`:''}</td></tr>`)
     .concat(small.length?[`<tr><td>${big.length+1}</td><td colspan="2">${plural(small.length,'small part')}, each less than ${peso(SMALL)}. See the decisions file.</td><td class="n">${int(small.reduce((x,r)=>x+r.units,0))}</td><td class="n">${peso(sum(small))}</td><td>Scrap</td><td></td><td></td></tr>`]:[]))}
   <div class="sign"><div>Prepared by, date</div><div>Counted by, date</div><div>Approved by, date</div></div>`}
 $('cPrint').onclick=()=>{if(!CLEAR.some(r=>DECIDED[r.m])){$('clearCopyNote').textContent='Choose a decision for one part or more first.';$('clearTab').querySelector('select')?.focus();return}
   $('sheet').innerHTML=approvalSheet();document.body.classList.add('sheet-mode');window.print()};
 addEventListener('afterprint',()=>{document.body.classList.remove('sheet-mode');$('sheet').innerHTML=''});
-async function refreshDead(){if(!LIVE||!RUN)return;const d=await call('dead',deadSettings());if(!d)return;DEAD=d;renderDead();renderCount();await loadClear()}
+async function refreshDead(){if(!LIVE||!RUN)return;const d=await call('dead',deadSettings());if(!d)return;DEAD=d;renderDead();await loadClear()}
 
 /* ----------- part classes ----------- */
 async function refreshMix(){if(!LIVE||!RUN)return;const m=await call('mix',group('x_',100));if(!m)return;
@@ -626,7 +686,7 @@ async function refreshSupplyPage(){if(!LIVE)return;SP=SUPPLY?await call('supply_
   LISTS={};
   if(buy)LISTS.order={tab:'Order now',rows:obj(SP.orders),help:`These parts sell or are used in half of the months or more. The quantity brings the part to the new maximum. ${SP.order.large?`${plural(SP.order.large,'part')} ${SP.order.large===1?'has':'have'} a quantity of more than 2 months of use. TMP can reject such an order as irregular, so check it first.`:''}`,
     empty:'No fast-moving part needs an order now.',
-    cols:[['Part number',r=>partLink(r)],['Name',r=>esc(r.description)],['On hand',r=>int(r.on_hand),'n'],['On order',r=>int(r.on_order),'n'],['Order',r=>`<b>${int(r.order_qty)}</b>`,'n'],['Cost',r=>peso(r.order_cost),'n'],['Note',r=>esc(r.note)]]};
+    cols:[['Part number',r=>partLink(r)],['Name',r=>esc(r.description)],['On hand',r=>int(r.on_hand),'n'],['On order',r=>int(r.on_order),'n'],['Order',r=>`<b>${int(r.order_qty)}</b>`,'n'],['Cost',r=>peso(r.order_cost),'n'],['Note',r=>{const c=countOf({m:r.material,sap:r.on_hand});return (c&&c.n!==r.on_hand?`<b class="off">Counted ${int(c.n)} on the shelf.</b> `:'')+esc(r.note)}]]};
   if(late)LISTS.late={tab:'Follow up',rows:obj(late.rows),total:late.total,help:'These orders are open for more days than 9 of 10 order lines need. Ask the supplier for a date.',empty:'No order is late.',
     cols:[['Part number',r=>`<b>${esc(r.material)}</b>`],['Name',r=>esc(r.description)],['Order number',r=>esc(r.po)],['Days open',r=>int(r.days_open),'n'],['Units late',r=>int(r.units),'n'],['Value',r=>peso(r.value),'n'],['On the shelf',r=>at(r.out_of_stock)]]};
   if(stop)LISTS.stop={tab:'Do not reorder',rows:obj(stop),help:'These parts came in again during the last 12 months, but they do not move. Do not order them again. Find out who asked for them.',empty:'No part came in again without a sale.',
@@ -643,7 +703,8 @@ function renderSupplyPage(){const s=SP,o=s.order,buy=LISTS.order,stockFile=SUPPL
   $('spTabs').innerHTML=Object.keys(LISTS).map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===OTAB}">${LISTS[k].tab} (${int(n(k))})</button>`).join('');
   const L=LISTS[OTAB];for(const id of ['ordBtns','ordMoreRow'])$(id).hidden=!L;
   if(!L){$('spHelp').textContent='Load goods receipts to see which orders are late.';$('ordTab').innerHTML='';return}
-  $('spHelp').textContent=L.help;
+  const wrong=OTAB==='order'?L.rows.filter(r=>{const c=countOf({m:r.material,sap:r.on_hand});return c&&c.n>r.on_hand}).length:0;
+  $('spHelp').textContent=(wrong?`You counted units of ${plural(wrong,'part')} that SAP does not show. Correct SAP and load a new stock file before you order ${wrong===1?'it':'them'}. `:'')+L.help;
   $('dlOrd').textContent={order:'Download the order list (CSV)',late:'Download the late orders (CSV)',stop:'Download this list (CSV)'}[OTAB];
   $('copyOrd').textContent=OTAB==='order'?'Copy part numbers and quantities':'Copy this list (CSV)';
   $('ordTab').innerHTML=`<thead><tr>${L.cols.map(c=>`<th scope="col"${c[2]?' class="n"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${L.rows.slice(0,OSHOWN).map(r=>{const cells=L.cols.map((c,i)=>`<td${c[2]?' class="n"':i?'':' style="white-space:nowrap"'}>${c[1](r)}</td>`).join('');return cells.includes('rowbtn')?`<tr class="click" data-m="${esc(r.material)}">${cells}</tr>`:`<tr>${cells}</tr>`}).join('')||`<tr><td colspan="${L.cols.length}">${L.empty}</td></tr>`}</tbody>`;
@@ -726,7 +787,7 @@ function settings(){const o={...group('m_'),...group('pct_',100)};
   o.eta=1-o.lost;delete o.lost;o.omega_max=0.5;return o}
 async function runAll(){const r=await call('run',settings());if(!r)return false;if(r.error){fault(r.error);return false}
   renderRun(r);await refreshDead();await refreshMix();await refreshFlags();await refreshSupplyPage();OLD=await call('old_stock');renderOverview();
-  ANALYST=false;renderFiles();go(PAGE);renderMoney();return true}
+  ANALYST=false;renderCount();renderFiles();go(PAGE);renderMoney();return true}
 /* The part detail opens over the list. The dialog keeps the keyboard inside, closes with Escape, and Close returns to the same row.
    To open it from another list, give its rows class "click" and data-m, put the part number in a .rowbtn, and call openRows(id). */
 let PANEL_LIST='foundTab';
@@ -806,8 +867,6 @@ $('printBtn').onclick=()=>window.print();
 const oldCsv=()=>call('open_csv',{status:'Old'});
 $('dlOld').onclick=()=>oldCsv().then(t=>t!=null&&download(t,`tqa_old_open_orders_${new Date().toISOString().slice(0,10)}.csv`,'oldNote','List downloaded.',true));
 $('copyOld').onclick=()=>oldCsv().then(t=>t!=null&&copy(t,'oldNote','List copied. Paste it into Excel.'));
-$('dlCnt').onclick=()=>call('count_csv',deadSettings()).then(t=>t!=null&&download(t,`tqa_count_sheet_${new Date().toISOString().slice(0,10)}.csv`,'cntNote','Count sheet downloaded.',true));
-$('copyCnt').onclick=()=>call('count_csv',deadSettings()).then(t=>t!=null&&copy(t,'cntNote','Count sheet copied. Paste it into Excel.'));
 $('dlClear').onclick=()=>download(clearCsv(),`tqa_dead_stock_decisions_${new Date().toISOString().slice(0,10)}.csv`,'clearCopyNote','Decisions downloaded.',true);
 $('copyClear').onclick=()=>copy(clearCsv(),'clearCopyNote','Decisions copied. Paste them into Excel.');
 const applyFields=async()=>{const bad=checkFields();
@@ -830,7 +889,7 @@ const store=(mode,work)=>new Promise((res,rej)=>{let q;try{q=indexedDB.open('tqa
   q.onupgradeneeded=()=>q.result.createObjectStore('kept');q.onerror=()=>rej(q.error);
   q.onsuccess=()=>{const db=q.result,t=db.transaction('kept',mode),r=work(t.objectStore('kept'));
     t.oncomplete=()=>{db.close();res(r&&r.result)};t.onabort=t.onerror=()=>{db.close();rej(t.error||new Error('not saved'))}}});
-const KIND={sales:'sales',supply:'stock, orders and receipts',vehicles:'vehicle sales (not used now)',decisions:'dead stock decisions'};
+const KIND={sales:'sales',supply:'stock, orders and receipts',vehicles:'vehicle sales (not used now)',decisions:'dead stock decisions',counts:'counts'};
 async function keepStatus(msg){let k=[];try{k=await store('readonly',s=>s.getAllKeys())}catch(e){}
   const kinds=k.filter(x=>x!=='settings').map(x=>KIND[x]||x);$('keepClear').hidden=!k.length;
   $('keepNote').textContent=msg||($('keep').checked?(kinds.length?`Saved in this browser: ${kinds.join(', ')}, and the settings.`:'The planner saves the next files that you load.'):'')}
@@ -857,7 +916,7 @@ async function restore(){let kept={};
   if(kept.settings){for(const e of FIELDS)if(e.id in kept.settings.values)e.value=kept.settings.values[e.id];
     if(checkFields().length){FIELDS.forEach(e=>e.value=e.defaultValue);checkFields()}
     APPLIED=readFields()}
-  delete kept.settings;Object.assign(HELD,kept);if(kept.decisions)DECIDED=kept.decisions;await keepStatus();
+  delete kept.settings;Object.assign(HELD,kept);if(kept.decisions)DECIDED=kept.decisions;if(kept.counts)COUNTS=kept.counts;await keepStatus();
   if(kept.sales){$('emptyNote').textContent='Loading your saved files…';await useFiles(kept.sales,true);$('emptyNote').textContent='The calculator is ready.'}
   else if(kept.supply){renderSupply(await replaySupply());await refreshSupplyPage();go(PAGE)}}
 /* Read files of any type, make the plan once, and show the result. again = the files that this browser kept. */

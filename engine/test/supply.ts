@@ -104,7 +104,7 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.ok((new Engine(highs).loadStock('material,on_hand\nA,1') as any).error);
   for (const g of (e.run({}) as any).rules) { const m = g.rule.match(/about ([\d.]+) months/); assert.ok(!m || +m[1] <= 12, g.rule); }
 }
-// dead stock: age by the last receipt, recent purchases that did not sell, and the count sheet
+// dead stock: age by the last receipt, and recent purchases that did not sell
 {
   const e = new Engine(highs), S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date'], rows: string[][] = [];
   for (let m = 0; m < 24; m++) {
@@ -134,8 +134,6 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   const clr = all.rows.data.map(x => row(x[0] as string)).filter(r => r.units_to_decide > 0); // the number to clear on every page
   assert.ok(clr.length); assert.deepEqual([d.free_parts, d.free_units], [clr.length, clr.reduce((n, r) => n + r.units_to_decide, 0)]);
   assert.deepEqual([e.deadParts({ receipt: 'Recent' }).total, e.deadParts({ receipt: 'None' }).total], [1, 1]);
-  assert.deepEqual(e.countCsv({}).trim().split('\n').slice(1).map(l => l.split(',')[1]), ['NEVER', 'OLD', 'BACK']);
-  assert.equal(e.countCsv({ count_parts: 1 }).trim().split('\n').length, 2);
   e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'BACK', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
   e.clearSupply(); assert.equal((e.dead({}) as any).receipts, null);
 }
