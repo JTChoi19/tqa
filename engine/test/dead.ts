@@ -1,4 +1,4 @@
-// Smoke test for the dead stock and overview functions: node dist/dead.mjs <sales files...> [--stock file]
+// Smoke test for the dead stock functions: node dist/dead.mjs <sales files...> [--stock file]
 import { readFileSync } from 'node:fs';
 import loadHighs from 'highs';
 import { Engine } from '../src/engine';
@@ -30,8 +30,6 @@ console.log(cl.columns.join(' | '), cl.data.length);
 for (const row of cl.data.slice(0, 8)) console.log(row.join(' | '));
 const l: any = E.deadParts({ status: 'At risk' });
 console.log('at risk', l.total, l.rows.data.slice(0, 3));
-const o: any = E.overview();
-console.log('overview', o.revenue_12m, o.cost_12m, o.revenue_prev, o.parts_sold_12m, o.months.length);
 const t1 = performance.now();
 const rt: any = E.ret({});
 console.log('ret ms', Math.round(performance.now() - t1));

@@ -112,7 +112,7 @@ const api: Record<string, (...a: any[]) => any> = {
   open_csv(f: any) { return engine!.openCsv(f); },
   order_csv() { return engine!.orderCsv(); },
   stop_list(s: any) { return engine!.stopList(s); },
-  overview() { return engine!.overview(); },
+  old_stock() { return engine!.oldStock(); },
   ret(s: any) { return engine!.ret(s); },
   ret_parts(f: any, s: any) { return engine!.retParts(f, s); },
   ret_csv(f: any, s: any) { return engine!.retCsv(f, s); },
