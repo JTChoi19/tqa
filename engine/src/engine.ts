@@ -15,6 +15,7 @@ import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
 import { pmsParts, PMS_COLS } from './pmsparts';
 import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, receivedIn, DAYS_PER_MONTH, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
+import { oldStock } from './oldstock';
 import { openList, OPEN_COLS, ORDER_COLS, orderRows, supplyPage, supplySummary, type OpenFilter } from './supplypage';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
@@ -489,23 +490,8 @@ export class Engine {
   /** Parts that came in again in the last 12 months but do not move. */
   stopList(s: Record<string, any> = {}) { return this.deadRows(recentRows(this.deadRes(s))); }
 
-  /** Management overview: parts sales and gross profit by month. */
-  overview() {
-    const ST = this.st, l: Lines = ST.lines, M: Monthly = ST.monthly, caps: Caps = ST.caps;
-    const lo = M.periods[0], T = M.T;
-    const rev = new Float64Array(T), cost = new Float64Array(T), lines = new Float64Array(T);
-    const am = this.amounts();
-    for (let i = 0; i < l.n; i++) { const t = l.period[i] - lo; rev[t] += am.revenue[i]; cost[t] += am.cost[i]; lines[t]++; }
-    const last = (a: Float64Array, k: number) => a.slice(Math.max(0, T - k)).reduce((x, y) => x + y, 0);
-    const prev = (a: Float64Array, k: number) => (T >= 2 * k ? a.slice(T - 2 * k, T - k).reduce((x, y) => x + y, 0) : null);
-    const w = Math.min(12, T);
-    return {
-      months: M.periods.map(perStr), revenue: Array.from(rev), cost: Array.from(cost), lines: Array.from(lines),
-      has_price: caps.has_price, has_cost: caps.has_cost, window: w, per_unit: am.per_unit,
-      revenue_12m: last(rev, w), cost_12m: last(cost, w), revenue_prev: prev(rev, w), cost_prev: prev(cost, w),
-      parts_sold_12m: (() => { let c = 0; for (let i = 0; i < M.parts.length; i++) { let s = 0; for (let t = T - w; t < T; t++) s += M.X[i * T + t]; if (s > 0) c++; } return c; })(),
-    };
-  }
+  /** How many sales came from old stock, for the Summary page. */
+  oldStock() { return this.st.lines && this.supply ? oldStock(this.st.lines, this.st.monthly, this.supply.receipts) : null; }
 
   analyst(b: { run?: boolean } = {}) {
     const ST = this.st, S: Seg = ST.S;

@@ -14,8 +14,8 @@ follow up, and the parts that came in again but do not move. The first list also
 as used without a sales line. The Customer retention page follows each vehicle (VIN) on the workshop lines: who comes back for the next PMS, and who is due, late
 or lost. It shows plates and models, not customer names. With an optional vehicle sales file, it also shows how
 many sold vehicles came for their first service. The Forecast check page compares the forecast with real sales
-(a test on past months, or a forecast saved in the browser after an earlier upload). The Overview prints as a
-one-page summary.
+(a test on past months, or a forecast saved in the browser after an earlier upload). The Summary prints on
+one page.
 
 The Stock decisions page has a **What if?** section: change the service target, the delivery time or a stock
 budget and compare the result with the plan (the plan itself does not change), or draw the stock budget
@@ -25,8 +25,9 @@ Load data page has a **Data check** (repeated sheets, missing months, returns, c
 sheet month, sudden spikes, and amounts given per unit). The Customer retention page also estimates the
 **parts for the coming PMS visits**.
 
-A switch at the top selects the view. **Management** shows an overview (parts sales, gross profit, dead
-stock), the stock decisions and the Clear page. **Parts team** shows the stock decisions, the full
+A switch at the top selects the view. **Management** shows the Summary (the share of
+stock value that does not move against the limit, the stock value for each service level, and the sales from old stock),
+the stock decisions and the Clear page. **Parts team** shows the stock decisions, the full
 parts list, and the Clear page.
 
 The planner is a static web page (`docs/`). All calculations run in the user's browser, in a
@@ -98,6 +99,7 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/amounts.ts` | Finds exports where SRP and cost are per unit but the discount is per line (the TQA PRS export), and the pipeline then rebuilds the sale-line totals. Same rule in the Python reference. |
 | `src/pmsparts.ts` | Parts for the coming PMS visits (vehicles due × return rate × parts per check-up). |
 | `src/deadstock.ts` | Dead and slow stock: status per part, stock value, suggested action, vehicle models that leave the fleet. |
+| `src/oldstock.ts` | Sales from old stock: how long before each sale the part last came in. |
 | `src/util.ts` | CSV reader, date reader, rounding and other helpers. |
 
 ## Demo data

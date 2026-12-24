@@ -130,6 +130,16 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'BACK', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
   e.clearSupply(); assert.equal((e.dead({}) as any).receipts, null);
 }
+// sales from old stock: the last receipt is more than 6 months before the sale, or there is none
+{
+  const e = new Engine(highs), S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date'];
+  const sale = (m: string, d: string) => [m, '1', '50', '70', 'General', d], g = (m: string, d: string) => [d, m, '1', 'D' + d + m, '10', 'P', '1', '101'];
+  assert.equal(e.oldStock(), null);
+  // A: received in the month of the sale; B: 6 months before; C: 7 months before; D: never. The sale in March 2024 is too early to judge
+  e.loadTables([T('s.csv', '', S, sale('A', '2024-03-10'), sale('A', '2024-08-10'), sale('B', '2024-08-10'), sale('C', '2024-08-10'), sale('D', '2024-08-10'))]);
+  e.loadSupply([T('gr.xlsx', '', GR, g('C', '2024-01-05'), g('B', '2024-02-05'), g('A', '2024-08-05'))]);
+  assert.deepEqual(e.oldStock(), { sales: 4, old: 2, from: '2024-07', old_months: 6, rare_sales: 4, rare_recent: 1, rare_months: 5 });
+}
 // the order list: a part with use in the stock file but no sales line is in the list, and a part with one month of use is not
 {
   const e: any = new Engine(highs); e.loadTables([sales]);
