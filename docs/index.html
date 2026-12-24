@@ -190,10 +190,12 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <section id="summary" hidden>
   <div class="hero"><h1 id="ovHead">Summary</h1><p id="ovSub"></p></div>
   <div id="ovClear">
-    <h2 class="sec">Clear the dead stock</h2>
+    <div class="row" style="margin-top:20px"><button type="button" class="btn" data-go="clear">Go to the approvals</button></div>
+    <h2 class="sec">Progress at each stock file</h2>
     <ul class="bars" id="ovBars"></ul>
     <p class="note" id="ovLimit"></p>
-    <div class="row"><button type="button" class="btn" data-go="clear">Approve the groups to clear</button></div>
+    <p class="note" id="ovKeep"></p>
+    <div id="ovWarn" hidden><h2 class="sec">Stop new dead stock</h2><p class="sub" id="ovWarnText"></p></div>
   </div>
   <h2 class="sec">Set how much money to keep in parts</h2>
   <p class="lab" id="lvLab">The most stock value to keep, to serve one more customer request each month</p>
@@ -205,6 +207,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <h2 class="sec">Decide if old parts are worth keeping</h2>
   <p class="big" id="olHead"></p>
   <p class="sub" id="olText"></p>
+  <p class="sub" id="olLater" hidden></p>
   <p class="note" id="olNote"></p>
   <div class="row" style="margin-top:20px"><button type="button" class="btn sec" id="printBtn">Print a one-page summary</button><span class="note">Use "Save as PDF" in the print window to get a PDF.</span></div>
 </section>
@@ -334,7 +337,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <li><b>Put parts into groups.</b> The groups use how often a part sells (ADI) and how much the amount changes (CV²). The cut-offs are 1.32 and 0.49 (Syntetos and Boylan). The groups explain the plan. They do not change it.</li>
     <li><b>Compare.</b> The planner compares the plan with the current rule: 12-month average sales × (time between stock checks + delivery time). If you load a stock file, the planner compares with the stock on hand and on order. "Ready now" is then the share of requests that the shelf stock can serve in full on the day of the file.</li>
     <li><b>Delivery time.</b> When orders and receipts are loaded, the planner uses the days in which 9 of 10 order lines arrive. A part with 10 or more order lines in the last 12 months has its own time. The other parts use the time for all parts. A part with 3 to 9 lines uses its own usual time if that is longer.</li>
-    <li><b>Summary page.</b> With the stock month file, stock that does not move is stock with no net use in the last 6 full months. A sale is from old stock when the part last came in more than 6 months before the month of the sale, or when the receipts do not show the part.</li>
+    <li><b>Summary page.</b> With the stock month file, stock that does not move is stock with no net use in the last 6 full months. The page keeps the totals of each stock month file, and it finds the month in the file name. A part has an early warning when its last sale was 3 to 5 months ago and the shelf has stock. A sale is from old stock when the part last came in more than 6 months before the month of the sale, or when the receipts do not show the part.</li>
     <li><b>Clear page.</b> The groups use the months since the last sale or the last receipt, whichever is the more recent: 24 or more, 12 to 23, and less than 12. A part that the plan still keeps is in the last group. "Sold later" is a test on two past dates, 4 and 10 months before the last sales month. The stock on a past date is the stock now, plus the sales after that date, minus the receipts after that date. Thus the result is an estimate.</li>
     <li><b>Order page.</b> A part is fast-moving when it sold in half of the months or more. A part with use in half of the last 6 months of the stock file is also fast-moving when the sales files show less than half of that use. A part is in the list when it has no stock, or less stock than the use during the delivery time, and the open orders are not enough. The quantity brings the part to the new maximum. Without a stock plan for the part, the quantity is the average use during the delivery time and the time between stock checks. The page cuts a quantity of 10 units or more to 2 months of use, because TMP can reject a larger one. The user can undo this. A part is possibly bought for each job when 7 of 10 sale lines or more come 3 days or less after a delivery. An order line is late when it is open for more days than 9 of 10 order lines need, and old after 90 days.</li>
     <li><b>Start to stock.</b> These are the other parts that the plan keeps, when the stock file shows no unit on the shelf. With a budget, the planner sorts them by the sale lines in the last 12 months for each peso, without body repair jobs. It adds the parts from the top. When a part costs more than the rest of the budget, it tries the next part.</li>
@@ -500,24 +503,40 @@ const limit=()=>+applied('n_limit'),limitText=()=>`${limit()===20?'TMP limit':'L
 const p1=v=>`${(100*v).toFixed(v&&v<.1?1:0)}%`;
 function renderOverview(){const d=DEAD;if(!RUN)return;
   const nm=d?.has_on_hand?d.not_moving:null;$('ovClear').hidden=!nm;
-  if(nm){const now=nm.value/nm.total,over=now>limit()/100;
+  if(nm){const now=nm.value/nm.total;
     $('ovHead').textContent=`${p1(now)} of the stock value does not move. ${limit()===20?'TMP\u2019s limit':'The limit'} is ${limit()}%.`;
-    $('ovSub').textContent=`That is ${peso(nm.value)} of ${peso(nm.total)}. ${over?'Three decisions change it.':'The stock is inside the limit. Three decisions keep it there.'}`;
+    $('ovSub').textContent=`That is ${peso(nm.value)} of ${peso(nm.total)}. ${approvalText(nm)}`;
     renderBars(nm)}
   else{$('ovHead').textContent=`${pct(RUN.headline.ready_now)} of customer requests are ready from the shelf (model estimate).`;
     $('ovSub').innerHTML='To see how much stock does not move, <a href="#load">load the stock month file</a>.'}
   const o=SP?.has_stock?ORDER:null;$('ovOrder').hidden=!o?.rows.length;
   if(o)$('ovOrder').innerHTML=`The order list of the parts team has ${plural(o.rows.length,'part')}, for ${peso(o.cost)}. <a href="#order">Show the order list</a>`;
-  renderOld()}
-/* Each bar is the share of the stock value that does not move after one more decision. The dashed line is the limit. */
-function renderBars(nm){const sum=a=>a.reduce((x,r)=>x+(r.value||0),0),g1=CLEAR.filter(r=>r.g===1),g2=CLEAR.filter(r=>r.g===2),on=CLEAR.filter(clears);
-  const at=v=>({left:Math.max(nm.value-v,0),share:nm.total-v>0?Math.max(nm.value-v,0)/(nm.total-v):0});
-  const rows=[['Today',at(0)]];
-  if(g1.length)rows.push(['Clear the oldest group',at(sum(g1))]);
-  if(g2.length)rows.push([g1.length?'Also clear the parts with a last movement 1 to 2 years ago':'Clear the parts with a last movement 1 to 2 years ago',at(sum(g1)+sum(g2))]);
-  if(on.length)rows.push([`Approved until now (${plural(on.length,'part')})`,at(sum(on))]);
-  $('ovBars').innerHTML=rows.map(([t,x])=>`<li><span>${esc(t)}</span><div class="track" aria-hidden="true"><div style="width:${(100*x.share).toFixed(1)}%"${x.share>limit()/100?' class="over"':''}></div><s style="left:${limit()}%"></s></div><b>${p1(x.share)}</b><i>${peso(x.left)} left</i></li>`).join('');
-  $('ovLimit').innerHTML=`Dashed line: the ${limit()}% limit. Red: more than the limit. If TQA agrees on a different limit, change it in <a href="#settings">Settings</a>.`}
+  renderWarn();renderOld()}
+/* Progress: the totals of each stock month file, one for each month. A new file for the same month replaces the old totals.
+   No part numbers are kept. The demo data shows its own month only. */
+const MONTHS_KEPT=24,MONTHS_SHOWN=6;
+function progress(){const m=SUPPLY?.stock?.month,nm=DEAD?.has_on_hand?DEAD.not_moving:null,now=m&&nm?.total?{m,value:nm.value,total:nm.total}:null,old=SOURCE==='demo'?[]:HELD.progress||[];
+  return (now?[...old.filter(x=>x.m!==m),now]:old).sort((a,b)=>a.m<b.m?-1:1).slice(-MONTHS_KEPT)}
+function recordProgress(){if(SOURCE==='demo'||!SUPPLY?.stock?.month||!DEAD?.has_on_hand||!DEAD.not_moving.total)return;hold('progress',progress())}
+const after=(nm,v)=>({left:Math.max(nm.value-v,0),share:nm.total-v>0?Math.max(nm.value-v,0)/(nm.total-v):0});
+/* The groups that the planner suggests to clear, without the parts held back. */
+const toApprove=()=>[1,2].filter(g=>free(g).length);
+function approvalText(nm){const g=toApprove();if(!g.length)return 'There is no old stock to clear now.';
+  const x=after(nm,worth(g.flatMap(free))),on=g.every(k=>!waiting(k).length&&action(k)!==KEEP),n=['One approval','Two approvals'][g.length-1];
+  return on?`Your approvals bring it to ${p1(x.share)}, when the parts are off the shelf.`:`${n} can bring it to ${p1(x.share)}.`}
+/* One bar for each stock file, then the share after the approvals. The dashed line is the limit. */
+function renderBars(nm){const l=progress(),g=toApprove(),on=CLEAR.filter(clears),rows=l.slice(-MONTHS_SHOWN).map(x=>[mon(x.m),{left:x.value,share:x.total?x.value/x.total:0}]);
+  if(!rows.length)rows.push(['Today',after(nm,0)]);
+  if(on.length)rows.push([`After your approvals (${plural(on.length,'part')})`,after(nm,worth(on))]);
+  else if(g.length)rows.push([g.length>1?'If you approve two groups':'If you approve one group',after(nm,worth(g.flatMap(free)))]);
+  $('ovBars').innerHTML=rows.map(([t,x])=>`<li><span>${esc(t)}</span><div class="track" aria-hidden="true"><div style="width:${(100*x.share).toFixed(1)}%"${x.share>limit()/100?' class="over"':''}></div><s style="left:${limit()}%"></s></div><b>${p1(x.share)}</b><i>${peso(x.left)}</i></li>`).join('');
+  const a=l[0],b=l[l.length-1];
+  $('ovLimit').innerHTML=`${l.length>1?`From ${esc(mon(a.m))} to ${esc(mon(b.m))}, the stock that does not move went ${b.value<=a.value?'down':'up'} by ${peso(Math.abs(b.value-a.value))}. `:''}Dashed line: the ${limit()}% limit. Red: more than the limit. If TQA agrees on a different limit, change it in <a href="#settings">Settings</a>.`;
+  $('ovKeep').innerHTML=SOURCE==='demo'?'':$('keep').checked?'Each new stock month file adds a bar. This browser keeps only the totals of the older files.':'Each new stock month file adds a bar. To keep the totals for next month, select "Remember my files and settings" on the <a href="#load">Files</a> page.'}
+/* The early warning, with the result of the same rule on past dates. */
+function renderWarn(){const w=(LISTS.stop?.rows||[]).filter(r=>r.warn),t=LATER.filter(x=>x.warn.parts>=20).map(x=>Math.round(100*(1-x.warn.sold/x.warn.parts))),lo=Math.min(...t),hi=Math.max(...t);$('ovWarn').hidden=!w.length;if(!w.length)return;
+  $('ovWarnText').innerHTML=`${plural(w.length,'part')} (${peso(w.reduce((a,r)=>a+(r.cost||0),0))}) did not sell for 3 to 5 months. ${t.length?`In a test on past months, about ${lo===hi?lo:`${lo} to ${hi}`} of 100 parts like these did not sell again in the next ${laterMonths()} months. `:''}The parts team must not order more of them until a customer asks. <button type="button" class="btn link" id="ovStop">Show the "Do not reorder" list</button>`;
+  $('ovStop').onclick=()=>{OTAB='stop';OSHOWN=10;renderSupplyPage();go('order');$('spTabs').querySelector('[data-k=stop]').focus();$('otherBox').scrollIntoView()}}
 /* One choice sets the stock: how much stock value TQA keeps to serve one more request each month. The page compares the plans. */
 async function renderMoney(){if(!RUN)return;const own=+applied('m_request_value');
   if(MONEY.run!==RUN){MONEY={run:RUN};PICK={level:own}}
@@ -534,7 +553,7 @@ async function renderMoney(){if(!RUN)return;const own=+applied('m_request_value'
   $('mnNote').textContent='A higher amount keeps more parts, and serves more requests. In tests on past months, fewer requests were ready than the model estimates, so do not use the percentage as a promise. The stock value does not include the old stock that TQA still has.';
   $('mnUse').hidden=used;$('mnUsed').textContent=used?'The plan and the order list use this choice.':'This changes the plan and the order list.'}
 const pick=(id,key)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;PICK[key]=+b.dataset.v;renderMoney();$(id).querySelector('[aria-pressed=true]')?.focus()};
-function renderOld(){const o=OLD;$('olText').hidden=$('olNote').hidden=!o;
+function renderOld(){const o=OLD,later=laterRange(1);$('olLater').hidden=!later;$('olLater').textContent=later&&`Of 100 parts with no movement for about 2 years, ${later} sold again in the next ${laterMonths()} months.`;$('olText').hidden=$('olNote').hidden=!o;
   if(!o){$('olHead').textContent='Load the goods receipts to see how many sales came from old stock.';return}
   $('olHead').textContent=o.old?`1 in ${int(Math.round(o.sales/o.old))} part sales came from old stock.`:'No part sale came from old stock.';
   $('olText').textContent=`The other parts came in during the ${o.old_months} months before the sale.`+(o.rare_sales>=30?` Also for rare parts, ${Math.round(10*o.rare_recent/o.rare_sales)} in 10 came in during the month of the sale or the month before.`:'');
@@ -626,9 +645,11 @@ function groupText(g){const d=DEAD,rc=d.receipts;
   if(g===3)return ['Some movement in the last year, or still in the plan','It is too early to clear these parts. Do not order them again.'];
   const per=x=>{const [y,m]=x.split('-');return +y*12+ +m},span=rc?per(rc.last)-per(rc.first)+1:24,time=n=>n<24?`in ${n} months`:'for 2 years',both=d.months>=24&&span>=24;
   return [rc?both?'No movement for 2 years or more':`No sale ${time(d.months)}, no receipt ${time(span)}`:`No sale ${time(d.months)}`,'No customer or repair used these parts in this time.']}
-function laterText(g){const a=LATER.filter(x=>x.parts[g-1]>=20).map(x=>Math.round(100*x.sold[g-1]/x.parts[g-1]));if(!a.length)return '';
-  const lo=Math.min(...a),hi=Math.max(...a),m=LATER.map(x=>x.months),lt=Math.min(...m),ht=Math.max(...m);
-  return `Sold later: about ${lo===hi?lo:`${lo} to ${hi}`} of 100 parts like these sold again in the next ${lt===ht?lt:`${lt} to ${ht}`} months.`}
+function laterRange(g){const a=LATER.filter(x=>x.parts[g-1]>=20).map(x=>Math.round(100*x.sold[g-1]/x.parts[g-1]));if(!a.length)return '';
+  const lo=Math.min(...a),hi=Math.max(...a);
+  return lo===hi?`${lo}`:`${lo} to ${hi}`}
+const laterText=g=>{const r=laterRange(g);return r&&`Sold later: about ${r} of 100 parts like these sold again in the next ${laterMonths()} months.`};
+function laterMonths(){const m=LATER.map(x=>x.months),lo=Math.min(...m),hi=Math.max(...m);return lo===hi?lo:`${lo} to ${hi}`}
 function renderClear(focus){renderGroups();renderHeld();clearSums();if(focus)$('clearBox').querySelector(focus)?.focus()}
 function renderGroups(){const rc=!!DEAD.receipts,ask=[1,2,3].filter(g=>free(g).length&&ACTIONS[g-1]!==KEEP),v=worth(ask.flatMap(free)),n=[1,2,3].filter(g=>inGroup(g).length).length;
   $('deadHead').textContent=ask.length?`Clear ${peso(v)} of dead stock with ${['one approval','two approvals'][ask.length-1]}.`:CLEAR.length?'There is no old stock to clear now.':'There is no dead stock to clear.';
@@ -700,7 +721,7 @@ function approvalSheet(){const gs=[1,2,3].filter(g=>inGroup(g).some(approved)),o
 $('cPrint').onclick=()=>{if(!CLEAR.some(approved)){$('clearCopyNote').textContent='Approve one group or more first.';$('groups').querySelector('[data-do=ok]')?.focus();return}
   $('sheet').innerHTML=approvalSheet();document.body.classList.add('sheet-mode');window.print()};
 addEventListener('afterprint',()=>{document.body.classList.remove('sheet-mode');$('sheet').innerHTML=''});
-async function refreshDead(){if(!LIVE||!RUN)return;const d=await call('dead',deadSettings());if(!d)return;DEAD=d;renderDead();LATER=await call('sold_later')||[];await loadClear()}
+async function refreshDead(){if(!LIVE||!RUN)return;const d=await call('dead',deadSettings());if(!d)return;DEAD=d;recordProgress();renderDead();LATER=await call('sold_later')||[];await loadClear()}
 
 /* ----------- part classes ----------- */
 async function refreshMix(){if(!LIVE||!RUN)return;const m=await call('mix',group('x_',100));if(!m)return;
@@ -739,14 +760,16 @@ const BUDGETS=[0,250000,500000,1000000,2000000];
 async function refreshSupplyPage(){if(!LIVE)return;LISTS={};ORDER=null;SP=SUPPLY?await call('supply_view'):null;const buy=!!(SP?.has_stock&&RUN),ok=buy||!!SP?.has_orders;
   $('spEmpty').hidden=ok;$('spView').hidden=!ok;renderOldOrders();if(!ok)return;
   const obj=t=>t.data.map(r=>Object.fromEntries(t.columns.map((c,i)=>[c,r[i]])));
-  const late=SP.has_orders&&SP.has_lead?await call('open_orders',{status:'Late'}):null,stop=buy&&DEAD?.receipts?await call('stop_list',deadSettings()):null,start=buy?await call('start_list'):null;
+  const late=SP.has_orders&&SP.has_lead?await call('open_orders',{status:'Late'}):null,stop=buy?await call('stop_list',deadSettings()):null,start=buy?await call('start_list'):null;
   const at=v=>v==='Yes'?'Out of stock':v==='No'?'In stock':'—';
   if(buy)LISTS.order={rows:obj(SP.orders)};
   if(start)LISTS.start={rows:obj(start)};
   if(late)LISTS.late={tab:'Follow up',rows:obj(late.rows),total:late.total,help:'These orders are open for more days than 9 of 10 order lines need. Ask the supplier for a date.',empty:'No order is late.',
     cols:[['Part number',r=>`<b>${esc(r.material)}</b>`],['Name',r=>esc(r.description)],['Order number',r=>esc(r.po)],['Days open',r=>int(r.days_open),'n'],['Units late',r=>int(r.units),'n'],['Value',r=>peso(r.value),'n'],['On the shelf',r=>at(r.out_of_stock)]]};
-  if(stop)LISTS.stop={tab:'Do not reorder',rows:obj(stop),help:'These parts came in again during the last 12 months, but they do not move. Do not order them again. Find out who asked for them.',empty:'No part came in again without a sale.',
-    cols:[['Part number',r=>`<b>${esc(r.material)}</b>`],['Name',r=>esc(r.description)],['Units received and not sold',r=>int(r.unsold_units_received_last_12_months),'n'],['Value',r=>peso(r.value_of_unsold_units_received),'n'],['Last receipt',r=>esc(mon(r.last_receipt_month||'None'))],['Last sale',r=>esc(mon(r.last_sale_month||'None'))]]};
+  if(stop){const due=new Set(LISTS.order.rows.map(r=>r.material)),rows=obj(stop).filter(r=>r.why==='again'||!due.has(r.material)).map(r=>{const w=r.why==='warning';
+      return {...r,warn:w,units:w?r.on_hand:r.unsold_units_received_last_12_months,cost:w?r.stock_value:r.value_of_unsold_units_received,why:w?'Early warning: no sale for 3 to 5 months':'Came in again, but does not move'}}),n=rows.filter(r=>r.warn).length;
+    LISTS.stop={tab:'Do not reorder',rows,help:`${rows.length>n?'Some parts came in again during the last 12 months, but they do not move. Find out who asked for them. ':''}${n?`${plural(n,'part')} ${n===1?'has':'have'} an early warning: ${n===1?'it':'they'} did not sell for 3 to 5 months. Do not order more until a customer asks.`:''}`,empty:'There is no part to stop.',
+    cols:[['Part number',r=>`<b>${esc(r.material)}</b>`],['Name',r=>esc(r.description)],['Why',r=>r.why],['Units',r=>int(r.units),'n'],['Value',r=>peso(r.cost),'n'],['Last receipt',r=>esc(mon(r.last_receipt_month||'None'))],['Last sale',r=>esc(mon(r.last_sale_month||'None'))]]}}
   if(!LISTS[OTAB])OTAB=Object.keys(LISTS).find(k=>LISTS[k].cols)||'late';
   OSHOWN=10;BSHOWN=10;renderSupplyPage()}
 /* A part with a stock plan opens its details. A part from the stock file has no plan to show. */
@@ -807,7 +830,7 @@ function renderOldOrders(){const o=SP?.old;$('oldBox').hidden=!o?.lines;if(!o?.l
   $('oldText').textContent=`${plural(o.lines,'order line')} (${peso(o.value)}) ${o.lines===1?'is':'are'} open for more than ${SP.stale_days} days. Ask the supplier, or close the lines in SAP.`}
 $('spTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;OTAB=b.dataset.k;OSHOWN=10;$('ordNote').textContent='';renderSupplyPage();$('spTabs').querySelector('[aria-pressed=true]').focus()};
 $('ordMore').onclick=()=>{const n=OSHOWN;OSHOWN+=100;renderSupplyPage();const t=$('ordTab').querySelectorAll('tbody tr')[n];if(t){const b=t.querySelector('button')||t;if(b===t)t.tabIndex=-1;b.focus()}};
-const stopCsv=()=>[['material','description','units_received_and_not_sold','value','last_receipt_month','last_sale_month'],...LISTS.stop.rows.map(r=>[r.material,r.description,r.unsold_units_received_last_12_months,r.value_of_unsold_units_received,r.last_receipt_month,r.last_sale_month])].map(r=>r.map(csvCell).join(',')).join('\n')+'\n';
+const stopCsv=()=>[['material','description','why','units','value','last_receipt_month','last_sale_month'],...LISTS.stop.rows.map(r=>[r.material,r.description,r.why,r.units,r.cost,r.last_receipt_month,r.last_sale_month])].map(r=>r.map(csvCell).join(',')).join('\n')+'\n';
 const otherText=()=>OTAB==='late'?call('open_csv',{status:'Late'}):Promise.resolve(stopCsv());
 $('dlOrd').onclick=()=>{const k=OTAB;otherText().then(t=>t!=null&&download(t,`tqa_${{late:'late_orders',stop:'do_not_reorder'}[k]}_${new Date().toISOString().slice(0,10)}.csv`,'ordNote','List downloaded.',true))};
 $('copyOrd').onclick=()=>otherText().then(t=>t!=null&&copy(t,'ordNote','List copied. Paste it into Excel.'));
@@ -980,7 +1003,7 @@ const store=(mode,work)=>new Promise((res,rej)=>{let q;try{q=indexedDB.open('tqa
   q.onupgradeneeded=()=>q.result.createObjectStore('kept');q.onerror=()=>rej(q.error);
   q.onsuccess=()=>{const db=q.result,t=db.transaction('kept',mode),r=work(t.objectStore('kept'));
     t.oncomplete=()=>{db.close();res(r&&r.result)};t.onabort=t.onerror=()=>{db.close();rej(t.error||new Error('not saved'))}}});
-const KIND={sales:'sales',supply:'stock, orders and receipts',vehicles:'vehicle sales (not used now)',decisions:'dead stock decisions',counts:'counts'};
+const KIND={sales:'sales',supply:'stock, orders and receipts',vehicles:'vehicle sales (not used now)',decisions:'dead stock decisions',counts:'counts',progress:'totals of each stock file'};
 async function keepStatus(msg){let k=[];try{k=await store('readonly',s=>s.getAllKeys())}catch(e){}
   const kinds=k.filter(x=>x!=='settings').map(x=>KIND[x]||x);$('keepClear').hidden=!k.length;
   $('keepNote').textContent=msg||($('keep').checked?(kinds.length?`Saved in this browser: ${kinds.join(', ')}, and the settings.`:'The planner saves the next files that you load.'):'')}

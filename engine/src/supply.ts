@@ -305,7 +305,18 @@ export interface SupplyReport {
   notes: Note[]; has_stock: boolean; as_of: string; lead: { lines: number; median: number; usual: number; own: number } | null;
   open: { recent_lines: number; recent_value: number; stale_lines: number; stale_value: number } | null;
   match: { order_lines: number; in_receipts: number; qty_agrees: number } | null;
-  stock: { parts: number; with_stock: number; value: number; not_moving: number; not_moving_value: number } | null;
+  /** `month` is the month of the stock file, for the progress on the Summary page. */
+  stock: { month: string; parts: number; with_stock: number; value: number; not_moving: number; not_moving_value: number } | null;
+}
+
+/** The month in the name of the stock file ("NOV 2026 PARTS STOCK MONTH.xlsx", "stock 2026-11.csv"). Without one, the month of the last order or receipt. */
+export function stockMonth(file: string, as_of: number): string {
+  const s = file.replace(/_/g, ' '), y = '(20\\d{2})(?!\\d)';
+  let x = s.match(new RegExp(`(?<![a-z])(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-\\s.,]*${y}`, 'i'));
+  if (x) return perStr(mkPer(+x[2], monthOf(x[1])!));
+  x = s.match(/(?<!\d)(20\d{2})[-\s.]?(0[1-9]|1[0-2])(?!\d{3})/);
+  if (x) return perStr(mkPer(+x[1], +x[2]));
+  return Number.isNaN(as_of) ? '' : dayStr(as_of).slice(0, 7);
 }
 
 export function supplyReport(files: SupplyFiles, s: Supply): SupplyReport {
@@ -345,7 +356,7 @@ export function supplyReport(files: SupplyFiles, s: Supply): SupplyReport {
   }
   if (s.stock) {
     const t = s.stock;
-    stock = { parts: t.parts.length, with_stock: 0, value: 0, not_moving: 0, not_moving_value: 0 };
+    stock = { month: stockMonth(list('stock')[0]?.file ?? '', s.as_of), parts: t.parts.length, with_stock: 0, value: 0, not_moving: 0, not_moving_value: 0 };
     const use = use6(t);
     for (let i = 0; i < t.parts.length; i++) {
       if (!(t.on_hand[i] > 0)) continue;
