@@ -244,22 +244,30 @@ export function leadTimes(s: Supply): LeadTimes | null {
 /** What the files say about each part, for the dead stock page: name, group and receipts. Periods are year * 12 + month - 1. */
 export interface PartFacts {
   description: Map<string, string>; group: Map<string, string>;
-  receipts: { first: number; last: number; last_of: Map<string, number>; units_12m: Map<string, number> } | null;
+  receipts: { first: number; last: number; first_of: Map<string, number>; last_of: Map<string, number>; units_12m: Map<string, number> } | null;
+  /** Net units used in the last six full months, from the stock month file. Zero or less is SAP code J (does not move). */
+  used_6m: Map<string, number> | null;
+}
+/** Net use in the last six full months for each part, or null when the file has no use columns. */
+function use6(t: StockMonth): number[] | null {
+  return t.periods.some(p => p.some(v => !Number.isNaN(v))) ? t.parts.map((_, i) => t.periods.reduce((a, p) => a + or0(p[i]), 0)) : null;
 }
 export function partFacts(s: Supply): PartFacts {
   const description = new Map<string, string>(), group = new Map<string, string>();
   s.stock?.parts.forEach((p, i) => { description.set(p, s.stock!.description[i]); group.set(p, s.stock!.group[i]); });
+  const use = s.stock && use6(s.stock), used_6m = use ? new Map(s.stock!.parts.map((p, i) => [p, use[i]])) : null;
   const r = s.receipts;
-  if (!r || !r.n) return { description, group, receipts: null };
+  if (!r || !r.n) return { description, group, used_6m, receipts: null };
   let first = Infinity, last = -Infinity;
   for (const d of r.day) { const p = perOfDay(d); if (p < first) first = p; if (p > last) last = p; }
-  const last_of = new Map<string, number>(), units_12m = new Map<string, number>();
+  const first_of = new Map<string, number>(), last_of = new Map<string, number>(), units_12m = new Map<string, number>();
   for (let i = 0; i < r.n; i++) {
     const p = perOfDay(r.day[i]), m = r.material[i];
     if (r.qty[i] > 0 && !(p <= (last_of.get(m) ?? -1))) last_of.set(m, p);
+    if (r.qty[i] > 0 && !(p >= (first_of.get(m) ?? Infinity))) first_of.set(m, p);
     if (last - p < 12) units_12m.set(m, (units_12m.get(m) ?? 0) + r.qty[i]);
   }
-  return { description, group, receipts: { first, last, last_of, units_12m } };
+  return { description, group, used_6m, receipts: { first, last, first_of, last_of, units_12m } };
 }
 
 /** Units received for each part in one month, or null when that month has no receipts or only a few (less than half of a usual month). */
@@ -338,13 +346,13 @@ export function supplyReport(files: SupplyFiles, s: Supply): SupplyReport {
   if (s.stock) {
     const t = s.stock;
     stock = { parts: t.parts.length, with_stock: 0, value: 0, not_moving: 0, not_moving_value: 0 };
-    const hasUse = t.periods.some(p => p.some(v => !Number.isNaN(v)));
+    const use = use6(t);
     for (let i = 0; i < t.parts.length; i++) {
       if (!(t.on_hand[i] > 0)) continue;
       const v = t.on_hand[i] * or0(t.unit_cost[i]);
       stock.with_stock++; stock.value += v;
       // the net use in the last six full months, the same rule as SAP code J
-      if (hasUse && t.periods.reduce((a, p) => a + or0(p[i]), 0) <= 0) { stock.not_moving++; stock.not_moving_value += v; }
+      if (use && use[i] <= 0) { stock.not_moving++; stock.not_moving_value += v; }
     }
   }
   if (s.stock) notes.push({ level: 'info', text: '"Ready now" in the plan is the share of one day of sales that the shelf stock can supply on the day of the stock file.' });

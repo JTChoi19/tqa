@@ -9,7 +9,7 @@ import { partPhi } from './fleet';
 import { retention, retList, RET_COLS, type RetResult } from './retention';
 import { snapshotOf, holdoutSnapshot, checkForecast, CHECK_COLS, type Snapshot } from './forecastcheck';
 import { readVehicleSales, saleToService } from './vehsales';
-import { deadStock, deadSummary, deadList, countRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
+import { deadStock, deadSummary, deadList, clearRows, countRows, DEAD_CSV_COLS, type DeadFilter, type DeadResult } from './deadstock';
 import { salesMix, mixList, MIX_COLS, type MixResult } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
@@ -321,11 +321,14 @@ export class Engine {
   }
 
   dead(s: Record<string, any> = {}) {
-    const d = this.deadRes(s), out: any = deadSummary(d);
-    out.top = this.deadRows(deadList(d, { status: 'Stuck' }).rows.slice(0, 20));
-    out.material_groups = [...new Set(d.rows.filter(r => r.status !== 'Active').map(r => r.group).filter(Boolean))].sort(cmpStr);
+    const out: any = deadSummary(this.deadRes(s)), k = this.supply?.stock ? supplyReport(this.supplyFiles, this.supply).stock : null;
+    // the share of stock value that does not move, by the rule of the stock month file (SAP code J) when it is loaded
+    out.not_moving = k && k.not_moving ? { value: k.not_moving_value, total: k.value } : { value: out.stuck_value, total: out.total_value };
     return out;
   }
+
+  /** Every part to decide on, for the Clear page. */
+  clearList(s: Record<string, any> = {}) { return this.deadRows(clearRows(this.deadRes(s))); }
 
   deadParts(f: DeadFilter = {}, s: Record<string, any> = {}) {
     const l = deadList(this.deadRes(s), f);
@@ -334,10 +337,6 @@ export class Engine {
 
   private deadRows(rows: any[]) {
     return split(DEAD_CSV_COLS.map(c => c[0]), rows.map(r => DEAD_CSV_COLS.map(([, k]) => r[k])));
-  }
-
-  deadCsv(f: DeadFilter = {}, s: Record<string, any> = {}): string {
-    return toCsv(DEAD_CSV_COLS.map(c => c[0]), deadList(this.deadRes(s), f).rows.map(r => DEAD_CSV_COLS.map(([, k]) => (r as any)[k])));
   }
 
   /** The count sheet: what SAP says is on the shelf, with empty columns to write the count. */

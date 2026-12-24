@@ -4,9 +4,10 @@ Prepared for the Toyota Quezon Avenue parts team. Not an official Toyota product
 
 The planner reads Parts Retail Sales (PRS) data, puts parts into groups, forecasts each part,
 and uses a MILP to select the stock level for each part. The Stock decisions page gives the decisions:
-which parts to stop stocking, keep less of, keep more of, or start stocking. The Dead stock page lists
-the parts that do not sell, the pesos on the shelf, and what to do with each part. With goods receipts, it also shows when
-each part last came in and which recent purchases did not sell. A count sheet lists the parts to count first.
+which parts to stop stocking, keep less of, keep more of, or start stocking. The Clear page lists
+the parts on the shelf that do not sell, the largest value first. For each part, management selects scrap, write off,
+discount or keep, then prints one approval sheet or downloads the decisions. Parts that show use in the stock file, and
+parts that first came in during the last 12 months, are not in the list. A count sheet lists the parts to count first.
 
 **Supply** shows the fast-moving parts that have no stock or can run out, the late deliveries, and the old open orders. The Customer retention
 page follows each vehicle (VIN) on the workshop lines: who comes back for the next PMS, and who is due, late
@@ -24,8 +25,8 @@ sheet month, sudden spikes, and amounts given per unit). The Customer retention 
 **parts for the coming PMS visits**.
 
 A switch at the top selects the view. **Management** shows an overview (parts sales, gross profit, dead
-stock), the stock decisions and a dead stock summary. **Parts team** shows the stock decisions, the full
-parts list, and the dead stock watchlist with actions and a CSV export.
+stock), the stock decisions and the Clear page. **Parts team** shows the stock decisions, the full
+parts list, and the Clear page.
 
 The planner is a static web page (`docs/`). All calculations run in the user's browser, in a
 background script (Web Worker). Uploaded files do not leave the computer. The user can select "Remember my files and settings" on the Load data page to keep

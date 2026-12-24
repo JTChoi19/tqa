@@ -7,32 +7,32 @@ import type { PlanT } from './recommend';
 import type { PartFacts } from './supply';
 import { cmpStr, modeStr, perStr } from './util';
 
-export interface DeadSettings { slow_months: number; dead_months: number; warn_months: number; drop_ratio: number; scrap_months: number; count_parts: number }
-export const DEAD_DEFAULTS: DeadSettings = { slow_months: 6, dead_months: 12, warn_months: 3, drop_ratio: 0.33, scrap_months: 24, count_parts: 300 };
+export interface DeadSettings { slow_months: number; dead_months: number; warn_months: number; drop_ratio: number; scrap_months: number; count_parts: number; new_months: number }
+export const DEAD_DEFAULTS: DeadSettings = { slow_months: 6, dead_months: 12, warn_months: 3, drop_ratio: 0.33, scrap_months: 24, count_parts: 300, new_months: 12 };
 
-export const STATUSES = ['Dead', 'Slow', 'No sales in data', 'At risk', 'Active'] as const;
+export const STATUSES = ['Dead', 'Slow', 'No sales in data', 'At risk', 'New', 'Active'] as const;
 export const STATUS_HELP: Record<string, string> = {
   Dead: 'No sale for a long time. Clear the stock and do not order again.',
   Slow: 'No sale for some months. Do not order again until a customer asks.',
   'No sales in data': 'The part is on the shelf, but it did not sell in the months of the data.',
   'At risk': 'The part still sells, but sales fall fast or stopped recently. Do not order more until sales come back.',
-  Active: 'The part sells normally.',
+  New: 'The part came in for the first time in the last 12 months. It is too early to say that it does not sell.',
+  Active: 'The part sells normally, or the stock file shows that TQA uses it.',
 };
 export const WAYS = {
-  return: 'Return to supplier or move to another dealer',
   discount: 'Sell at a discount',
-  scrap: 'Scrap or sell for salvage',
+  scrap: 'Scrap or write off',
   hold: 'Keep. Do not order more',
+  plan: 'Keep. The plan still stocks it',
 };
-export const AGE_BUCKETS = ['0–2', '3–5', '6–11', '12–17', '18–23', '24+'];
-export const RECEIPT_BUCKETS = ['0–5', '6–11', '12–23', '24+'];
-const receiptBucket = (m: number) => (m < 6 ? 0 : m < 12 ? 1 : m < 24 ? 2 : 3);
-const bucketOf = (m: number) => (m < 3 ? 0 : m < 6 ? 1 : m < 12 ? 2 : m < 18 ? 3 : m < 24 ? 4 : 5);
+const isStuck = (status: string) => status === 'Dead' || status === 'Slow' || status === 'No sales in data';
 
 export interface DeadRow {
   material: string; description: string; group: string; status: string; months_since_sale: number | null; last_sale: string;
   sold_months: number; units_12m: number; on_hand: number | null; unit_cost: number | null; value: number | null;
-  keep: number | null; clear: number | null; clear_value: number | null; salvage_value: number | null; way: string;
+  keep: number | null; clear: number | null; clear_value: number | null;
+  /** What management decides on: the units above the new maximum, or all units when the plan still keeps the part. */
+  decide: number; decide_value: number; salvage_value: number | null; way: string;
   models: string; model_leaving: boolean; reason: string;
   /** From the goods receipts, when they are loaded. */
   last_receipt: string; months_since_receipt: number | null; received_12m: number | null;
@@ -89,7 +89,7 @@ export function deadStock(M: Monthly, S: Seg, l: Lines | null, stock: DeadStock 
   const leaving = l && hasVehicle ? leavingFamilies(l, M) : new Set<string>();
   const all = [...M.parts];
   if (stock) for (const p of stock.parts) if (!idx.has(p)) all.push(p);
-  const rc = facts?.receipts ?? null;
+  const rc = facts?.receipts ?? null, used = facts?.used_6m ?? null;
   // the stock file has a short group code; the sales have the group name. Learn the name from the parts in both files
   const names = new Map<string, string[]>();
   if (facts) M.parts.forEach((p, i) => {
@@ -116,35 +116,42 @@ export function deadStock(M: Monthly, S: Seg, l: Lines | null, stock: DeadStock 
       else if (falling) { status = 'At risk'; why = `Sales fell from ${Math.round(b)} units (6 months before) to ${Math.round(a)} units (last 6 months).`; }
       else { status = 'Active'; why = `Sold in ${sold} of ${T} months.`; }
     }
+    const got = rc?.last_of.get(p), born = rc?.first_of.get(p);
+    if (isStuck(status)) {
+      // the sales files do not have all the use (for example accessories for new vehicles), so the stock file decides that a part moves
+      const u = used?.get(p) ?? 0;
+      if (u > 0) { status = 'Active'; why = `The stock file shows ${Math.round(u)} units used in the last 6 months.`; }
+      // "first receipt" is only known when the receipts start before the last 12 months
+      else if (rc && born !== undefined && rc.last - rc.first >= o.new_months && rc.last - born < o.new_months) { status = 'New'; why = `First receipt: ${perStr(born)}. It is too early to decide.`; }
+    }
     const oh = hasOnHand ? scol('on_hand', p) : NaN;
     let uc = scol('unit_cost', p);
     if (Number.isNaN(uc) && i !== undefined) uc = S.unit_cost[i];
     const ohOk = !Number.isNaN(oh), ucOk = !Number.isNaN(uc) && uc > 0;
     const value = ohOk && ucOk ? Math.max(oh, 0) * uc : null;
-    const keep = planS.has(p) ? planS.get(p)! : (status === 'Active' || status === 'At risk' ? null : 0);
+    const keep = planS.has(p) ? planS.get(p)! : (isStuck(status) ? 0 : null);
     const clear = ohOk && keep != null ? Math.max(Math.max(oh, 0) - keep, 0) : null;
     const models = fam && i !== undefined ? fam[i] : [];
     const modelLeaving = models.length > 0 && leaving.has(models[0]);
     let way = '';
     // the age for the action: months since the last sale or the last receipt, whichever is the more recent
-    const got = rc?.last_of.get(p), sinceGot = rc && got !== undefined ? rc.last - got : null;
+    const sinceGot = rc && got !== undefined ? rc.last - got : null;
     const age = Math.min(msl ?? Infinity, sinceGot ?? Infinity);
-    if (status === 'Dead' || status === 'Slow' || status === 'No sales in data') {
-      if (clear === 0) way = WAYS.hold;
+    if (isStuck(status)) {
+      if (clear === 0) way = (oh > 0) ? WAYS.plan : WAYS.hold;
       else if (age >= o.scrap_months) way = WAYS.scrap;
-      else if (age >= o.dead_months) way = WAYS.discount;
-      else way = WAYS.return;
-      if (modelLeaving && way === WAYS.hold) way = WAYS.return;
-    } else if (status === 'At risk') way = WAYS.hold;
+      else way = WAYS.discount;
+    } else if (status === 'At risk' || status === 'New') way = WAYS.hold;
     if (modelLeaving) why += ` Most sales were for the ${models[0]}, and this model visits the workshop much less now.`;
-    if (rc && status !== 'Active' && status !== 'At risk') why += got === undefined ? ` No receipt in the data (from ${perStr(rc.first)}).` : ` Last receipt: ${perStr(got)}.`;
+    if (rc && isStuck(status)) why += got === undefined ? ` No receipt in the data (from ${perStr(rc.first)}).` : ` Last receipt: ${perStr(got)}.`;
     const units12 = rc ? Math.max(rc.units_12m.get(p) ?? 0, 0) : null;
-    const isStuck = status === 'Dead' || status === 'Slow' || status === 'No sales in data';
     // a part that came in after the last sales month had no chance to sell yet
-    const recent = units12 != null && ohOk && isStuck && (got ?? 0) <= M.periods[T - 1] ? Math.min(Math.max(oh, 0), units12) : null;
+    const recent = units12 != null && ohOk && isStuck(status) && (got ?? 0) <= M.periods[T - 1] ? Math.min(Math.max(oh, 0), units12) : null;
     const fg = facts?.group.get(p) ?? '';
     const sv = scol('salvage_value', p);
+    const decide = isStuck(status) && oh > 0 ? clear || oh : 0;
     rows.push({
+      decide, decide_value: ucOk ? decide * uc : 0,
       material: p, description: i === undefined ? facts?.description.get(p) ?? '' : String(S.description[i] ?? ''), group: i === undefined ? groupName.get(fg) ?? fg : String(S.group[i] ?? ''),
       status, months_since_sale: msl, last_sale: msl == null ? '' : msl >= T ? '' : perStr(M.periods[T - 1 - msl]), sold_months: sold, units_12m: u12,
       on_hand: ohOk ? oh : null, unit_cost: ucOk ? uc : null, value, keep, clear,
@@ -160,7 +167,7 @@ export function deadStock(M: Monthly, S: Seg, l: Lines | null, stock: DeadStock 
 export type DeadResult = ReturnType<typeof deadStock>;
 
 const sumBy = (rows: DeadRow[], f: (r: DeadRow) => number | null) => rows.reduce((s, r) => s + (f(r) ?? 0), 0);
-const stuck = (r: DeadRow) => r.status === 'Dead' || r.status === 'Slow' || r.status === 'No sales in data';
+const stuck = (r: DeadRow) => isStuck(r.status);
 const onShelf = (r: DeadRow, hasOH: boolean) => !hasOH || (r.on_hand ?? 0) > 0;
 
 export function deadSummary(d: DeadResult) {
@@ -170,40 +177,18 @@ export function deadSummary(d: DeadResult) {
     const g = shelf.filter(r => r.status === s);
     return { status: s, help: STATUS_HELP[s], parts: g.length, value: H ? sumBy(g, r => r.value) : null };
   });
-  const buckets = AGE_BUCKETS.map((b, k) => {
-    const g = shelf.filter(r => r.months_since_sale != null && bucketOf(r.months_since_sale) === k);
-    return { bucket: b, parts: g.length, value: H ? sumBy(g, r => r.value) : null };
-  });
-  const none = shelf.filter(r => r.status === 'No sales in data');
-  buckets.push({ bucket: 'No sale', parts: none.length, value: H ? sumBy(none, r => r.value) : null });
   const st = shelf.filter(stuck);
-  const byGroup = new Map<string, { parts: number; value: number }>();
-  for (const r of st) {
-    const g = r.group || 'Not known';
-    const e = byGroup.get(g) ?? { parts: 0, value: 0 };
-    e.parts++; e.value += r.value ?? 0; byGroup.set(g, e);
-  }
-  const groups = [...byGroup.entries()].map(([group, e]) => ({ group, ...e }))
-    .sort((a, b) => (H ? b.value - a.value : b.parts - a.parts) || cmpStr(a.group, b.group)).slice(0, 12);
-  const ways = Object.values(WAYS).map(w => {
-    const g = st.filter(r => r.way === w);
-    return { way: w, parts: g.length, unsold: g.filter(r => r.status === 'No sales in data').length, units: H ? sumBy(g, r => r.clear) : null, value: H ? sumBy(g, r => r.clear_value) : null };
-  });
-  // age by the last receipt, for the parts that do not sell
-  const byReceipt = d.receipts ? [...RECEIPT_BUCKETS, 'None'].map((b, k) => {
-    const g = st.filter(r => (r.months_since_receipt == null ? k === RECEIPT_BUCKETS.length : receiptBucket(r.months_since_receipt) === k));
-    return { bucket: b, parts: g.length, value: H ? sumBy(g, r => r.value) : null };
-  }) : null;
   const recent = st.filter(r => (r.recent_units ?? 0) > 0);
-  const free = st.filter(r => (r.clear ?? 0) > 0); // the parts to clear: every page shows this number
+  const free = clearRows(d);
   const total = H ? sumBy(d.rows, r => r.value) : null;
   return {
-    has_on_hand: H, months: d.months, settings: d.settings, statuses, buckets, groups, ways, leaving: d.leaving,
+    has_on_hand: H, months: d.months, settings: d.settings, statuses, leaving: d.leaving,
     stuck_parts: st.length, stuck_value: H ? sumBy(st, r => r.value) : null, total_value: total,
-    free_value: H ? sumBy(free, r => r.clear_value) : null, free_parts: H ? free.length : null, free_units: H ? sumBy(free, r => r.clear) : null,
+    free_value: H ? sumBy(free, r => r.decide_value) : null, free_parts: H ? free.length : null, free_units: H ? sumBy(free, r => r.decide) : null,
+    fresh: H ? { parts: shelf.filter(r => r.status === 'New').length, value: sumBy(shelf.filter(r => r.status === 'New'), r => r.value) } : null,
     at_risk: shelf.filter(r => r.status === 'At risk').length,
     model_leaving_parts: st.filter(r => r.model_leaving).length,
-    receipts: d.receipts, by_receipt: byReceipt,
+    receipts: d.receipts,
     recent: d.receipts && H ? { parts: recent.length, units: sumBy(recent, r => r.recent_units), value: sumBy(recent, r => r.recent_value) } : null,
     count: H ? countOf(d) : null,
     can_find_dead: d.months > d.settings.dead_months,
@@ -216,6 +201,11 @@ export function countRows(d: DeadResult): DeadRow[] {
     .slice(0, Math.max(1, Math.round(d.settings.count_parts)));
 }
 function countOf(d: DeadResult) { const c = countRows(d); return { parts: c.length, value: sumBy(c, r => r.value) }; }
+
+/** The parts to decide on: dead, slow and unsold parts on the shelf, the largest value first. Every page shows the totals of this list. */
+export function clearRows(d: DeadResult): DeadRow[] {
+  return d.rows.filter(r => r.decide > 0).sort((a, b) => b.decide_value - a.decide_value || cmpStr(a.material, b.material));
+}
 
 export type DeadFilter = { status?: string; group?: string; q?: string; way?: string; receipt?: string };
 export function deadList(d: DeadResult, f: DeadFilter = {}) {
@@ -238,7 +228,7 @@ export const DEAD_CSV_COLS: [string, keyof DeadRow][] = [
   ['material', 'material'], ['description', 'description'], ['material_group', 'group'], ['status', 'status'],
   ['months_since_last_sale', 'months_since_sale'], ['last_sale_month', 'last_sale'], ['months_with_sales', 'sold_months'],
   ['units_last_12_months', 'units_12m'], ['on_hand', 'on_hand'], ['unit_cost', 'unit_cost'], ['stock_value', 'value'],
-  ['new_maximum', 'keep'], ['units_above_maximum', 'clear'], ['value_above_maximum', 'clear_value'], ['salvage_value_per_unit', 'salvage_value'],
+  ['new_maximum', 'keep'], ['units_above_maximum', 'clear'], ['value_above_maximum', 'clear_value'], ['units_to_decide', 'decide'], ['value_to_decide', 'decide_value'], ['salvage_value_per_unit', 'salvage_value'],
   ['suggested_action', 'way'], ['vehicle_models', 'models'], ['model_leaving_fleet', 'model_leaving'], ['reason', 'reason'],
   ['last_receipt_month', 'last_receipt'], ['months_since_last_receipt', 'months_since_receipt'], ['units_received_last_12_months', 'received_12m'],
   ['unsold_units_received_last_12_months', 'recent_units'], ['value_of_unsold_units_received', 'recent_value'],
