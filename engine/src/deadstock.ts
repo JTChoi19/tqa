@@ -187,7 +187,7 @@ export function deadSummary(d: DeadResult) {
     .sort((a, b) => (H ? b.value - a.value : b.parts - a.parts) || cmpStr(a.group, b.group)).slice(0, 12);
   const ways = Object.values(WAYS).map(w => {
     const g = st.filter(r => r.way === w);
-    return { way: w, parts: g.length, units: H ? sumBy(g, r => r.clear) : null, value: H ? sumBy(g, r => r.clear_value) : null };
+    return { way: w, parts: g.length, unsold: g.filter(r => r.status === 'No sales in data').length, units: H ? sumBy(g, r => r.clear) : null, value: H ? sumBy(g, r => r.clear_value) : null };
   });
   // age by the last receipt, for the parts that do not sell
   const byReceipt = d.receipts ? [...RECEIPT_BUCKETS, 'None'].map((b, k) => {
@@ -195,11 +195,12 @@ export function deadSummary(d: DeadResult) {
     return { bucket: b, parts: g.length, value: H ? sumBy(g, r => r.value) : null };
   }) : null;
   const recent = st.filter(r => (r.recent_units ?? 0) > 0);
+  const free = st.filter(r => (r.clear ?? 0) > 0); // the parts to clear: every page shows this number
   const total = H ? sumBy(d.rows, r => r.value) : null;
   return {
     has_on_hand: H, months: d.months, settings: d.settings, statuses, buckets, groups, ways, leaving: d.leaving,
     stuck_parts: st.length, stuck_value: H ? sumBy(st, r => r.value) : null, total_value: total,
-    free_value: H ? sumBy(st, r => r.clear_value) : null,
+    free_value: H ? sumBy(free, r => r.clear_value) : null, free_parts: H ? free.length : null, free_units: H ? sumBy(free, r => r.clear) : null,
     at_risk: shelf.filter(r => r.status === 'At risk').length,
     model_leaving_parts: st.filter(r => r.model_leaving).length,
     receipts: d.receipts, by_receipt: byReceipt,
