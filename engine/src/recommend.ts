@@ -53,10 +53,13 @@ export interface PlanT {
   material: string; description: string | null; group: string | null; group_name: string | null; action: string;
   current_level: number; S: number; mu: number; fill_rate: number; reason: string; OH: number; cost: number;
   unit_cost: number; on_hand?: number; order_qty?: number; dispose_qty: number; writedown: number;
-  months_cover: number; cur_fill: number; cur_OH: number; cur_cost: number;
+  months_cover: number; cur_fill: number; cur_OH: number; cur_cost: number; on_shelf: boolean;
 }
 
 const MAX_COVER = 12;
+/** 0.25 months in the settings means one week. */
+export const reviewText = (m: number) => (m === 0.25 ? 'week' : m === 0.5 ? '2 weeks' : `${fmtG(m)} month${m !== 1 ? 's' : ''}`);
+const coverText = (m: number) => (m < 1 ? `${Math.max(1, Math.round(m * 30))} days` : `${fixed(m, 1)} months`);
 const unitRule = (u: number) => `Keep about ${fmtG(Math.ceil(u))} unit${Math.ceil(u) !== 1 ? 's' : ''} of each part on the shelf. `;
 
 export function build(t: PlanT[], reviewMonths: number, hasStock: boolean) {
@@ -64,7 +67,7 @@ export function build(t: PlanT[], reviewMonths: number, hasStock: boolean) {
   for (const r of t) { const w = Math.max(r.mu, 0); wS += w; wNow += w * r.cur_fill; wRec += w * r.fill_rate; }
   const sum = (f: (r: PlanT) => number, rows = t) => rows.reduce((s, r) => { const v = f(r); return Number.isNaN(v) ? s : s + v; }, 0);
   const head = {
-    lines_now: t.filter(r => r.current_level > 0).length, lines_rec: t.filter(r => r.S > 0).length,
+    lines_now: t.filter(r => r.on_shelf).length, lines_rec: t.filter(r => r.S > 0).length,
     units_now: sum(r => r.cur_OH), units_rec: sum(r => r.OH),
     ready_now: wNow / Math.max(wS, 1e-9), ready_rec: wRec / Math.max(wS, 1e-9),
     cost_now: sum(r => r.cur_cost), cost_rec: sum(r => r.cost), parts: t.length,
@@ -85,14 +88,14 @@ export function build(t: PlanT[], reviewMonths: number, hasStock: boolean) {
         `Exception: keep stock of the ${commas(stocked.length)} parts that the list shows.`;
     } else {
       // when the forecast is almost zero, months of sales is a very large number with no meaning: give units
-      rule = (cover <= MAX_COVER ? `Keep about ${fixed(cover, 1)} months of expected sales on the shelf. ` : unitRule(median(stocked.map(r => r.S)))) +
-        `Check the stock and order every ${fmtG(reviewMonths)} month${reviewMonths !== 1 ? 's' : ''}.`;
+      rule = (cover <= MAX_COVER ? `Keep about ${coverText(cover)} of expected sales on the shelf. ` : unitRule(median(stocked.map(r => r.S)))) +
+        `Check the stock and order every ${reviewText(reviewMonths)}.`;
       if (share < 0.9) rule += ` Do not keep the other ${commas(g.length - stocked.length)} parts. Order them when a customer asks.`;
     }
     if (Number.isNaN(cover)) cover = 0;
     return {
       group: grp, name: GROUP_NAMES[grp] ?? grp, help: GROUP_HELP[grp] ?? '', parts: g.length, stocked: stocked.length,
-      share_stocked: share, lines_now: g.filter(r => r.current_level > 0).length, months_cover: cover, rule,
+      share_stocked: share, lines_now: g.filter(r => r.on_shelf).length, months_cover: cover, rule,
       units_now: sum(r => r.current_level, g), units_rec: sum(r => r.S, g),
     };
   });

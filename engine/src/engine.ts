@@ -2,7 +2,7 @@
 import { buildFromTables, type Caps, type Master, type Monthly, type RawTable, type Lines } from './pipeline';
 import { segment, summary, subsetMonthly, DEFAULT_METHOD_MAP, type Seg } from './segmentation';
 import { backtestMae, forecastByAssignment, forecastSelected, residualSigma, selectMethods, type Fc, type SelRow } from './forecasting';
-import { applyCap, buildCandidates, evaluateLevels, makeParams, solve, type Inp, type Params } from './optimization';
+import { applyCap, buildCandidates, evaluateLevels, fillOneDay, makeParams, solve, type Inp, type Params } from './optimization';
 import { build as buildRec, classify, reason, GROUP_NAMES, type PlanT } from './recommend';
 import { compare } from './simulation';
 import { partPhi } from './fleet';
@@ -14,10 +14,11 @@ import { salesMix, mixList, MIX_COLS, type MixResult } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
 import { pmsParts, PMS_COLS } from './pmsparts';
-import { joinSupply, partFacts, plannerStock, readSupply, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
+import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, DAYS_PER_MONTH, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
+const or0 = (v: number) => (Number.isNaN(v) ? 0 : v);
 const r3 = (v: unknown) => (typeof v === 'number' ? (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null) : v ?? null);
 const split = (columns: string[], rows: unknown[][]): Split => ({ columns, data: rows.map(r => r.map(r3)) });
 
@@ -58,6 +59,7 @@ export class Engine {
   supplyFiles: SupplyFiles = new Map();
   supply: Supply | null = null;
   supplyDemo = false;
+  lead: ReturnType<typeof leadTimes> = null;
   loadSupply(tables: RawTable[], demo = false) {
     const known = new Set(splitTables(tables).supply.map(t => t.file));
     if (tables.length && !known.size) return { error: 'These files are not purchase orders, goods receipts or a stock month file. Check the column names.' };
@@ -66,6 +68,7 @@ export class Engine {
     const files = readSupply(tables, this.supplyFiles);
     this.supplyFiles = files;
     this.supply = joinSupply(files);
+    this.lead = leadTimes(this.supply);
     this.st.dead = null;
     const t = plannerStock(this.supply);
     if (t) this.st.stock = t as Stock;
@@ -73,7 +76,7 @@ export class Engine {
   }
   clearSupply() {
     this.st.stock = null; // also a stock file from the template
-    this.supplyFiles = new Map(); this.supply = null; this.st.dead = null; this.supplyDemo = false;
+    this.supplyFiles = new Map(); this.supply = null; this.lead = null; this.st.dead = null; this.supplyDemo = false;
     return { ok: true };
   }
 
@@ -141,6 +144,12 @@ export class Engine {
     const p = makeParams(s);
     const stock: Stock | null = ST.stock;
     const inp = prepareInputs(S, fc.next, sigma, ST.phi, stock, p, Math.trunc(s.scope ?? 12));
+    // real delivery times from the orders and receipts. A lead time in the stock file template wins
+    const lead = this.lead;
+    if (lead) {
+      const old = inp.lead_time;
+      inp.lead_time = Float64Array.from(inp.parts, (q, i) => (old && !Number.isNaN(old[i]) ? old[i] : (lead.by.get(q) ?? lead.usual) / DAYS_PER_MONTH));
+    }
     // what-if: delivery takes lead_delta months longer (or shorter) for every part
     const dl = Number(s.lead_delta) || 0;
     if (dl) {
@@ -160,8 +169,9 @@ export class Engine {
     const mIdx = new Map(M.parts.map((q, i) => [q, i]));
     let level: (i: number) => number, basis: string;
     if (hasStock) {
-      level = i => (Number.isNaN(inp.on_hand![i]) ? 0 : inp.on_hand![i]);
-      basis = 'Stock on hand from your file';
+      // stock on hand plus stock on order is compared with the new maximum, which is also an "order up to" level
+      level = i => or0(inp.on_hand![i]) + (inp.on_order ? or0(inp.on_order[i]) : 0);
+      basis = 'Stock on hand and on order from your file';
     } else {
       const w = Math.min(12, n);
       level = i => {
@@ -181,7 +191,11 @@ export class Engine {
       const j = row.cand, i = cand.part[j], c = cur[i], r = mIdx.get(inp.parts[i]);
       const mu = inp.mu[i];
       const grp = r === undefined ? null : S.pattern[r];
-      const curS = candAll.S[c];
+      // with a stock file, "now" is the real stock, not the nearest level that the model can choose
+      const oh = hasStock ? Math.max(or0(inp.on_hand![i]), 0) : 0;
+      const curS = hasStock ? Math.max(level(i), 0) : candAll.S[c];
+      const curFill = hasStock ? fillOneDay(oh, inp.mu[i], inp.sigma[i]) : candAll.fill[c];
+      const curCost = hasStock ? candAll.h[c] * oh + 12 * Math.max(or0(inp.mu[i]), 0) * (1 - curFill) * candAll.s[c] + candAll.order[c] : candAll.cost[c];
       const action = classify(cand.S[j], curS);
       let drop = false;
       if (r !== undefined && n > 3) {
@@ -195,13 +209,12 @@ export class Engine {
         group_name: grp ? GROUP_NAMES[grp] : null, action, current_level: curS, S: cand.S[j], mu, fill_rate: cand.fill[j],
         reason: reason(action, mu, r === undefined ? 0 : S.demand_months[r], n, drop), OH: cand.OH[j], cost: cand.cost[j],
         unit_cost: inp.unit_cost[i], dispose_qty: row.dispose_qty, writedown: row.writedown,
-        months_cover: mu > 0 ? cand.S[j] / mu : NaN, cur_fill: candAll.fill[c], cur_OH: candAll.OH[c], cur_cost: candAll.cost[c],
+        months_cover: mu > 0 ? cand.S[j] / mu : NaN, cur_fill: curFill, cur_OH: hasStock ? oh : candAll.OH[c], cur_cost: curCost,
+        on_shelf: hasStock ? oh > 0 : curS > 0,
       };
       if (inp.on_hand) pt.on_hand = inp.on_hand[i];
       if (hasStock) {
-        const oh = Number.isNaN(inp.on_hand![i]) ? 0 : inp.on_hand![i];
-        const oo = inp.on_order && !Number.isNaN(inp.on_order[i]) ? inp.on_order[i] : 0;
-        pt.order_qty = Math.max(cand.S[j] - (oh + oo), 0);
+        pt.order_qty = Math.max(cand.S[j] - level(i), 0);
       }
       t.push(pt);
     }
@@ -210,7 +223,7 @@ export class Engine {
     if (!commit) return { headline: out.headline, actions: out.actions.map((a: any) => ({ action: a.action, parts: a.parts })), slack: res.slack, timing_ms: tm };
     Object.assign(ST, { S, fc, sigma, sel, plan: t, inp, p, beta, hasOnHand: !!inp.on_hand, hasStock, dead: null, pms: null });
     Object.assign(out, {
-      basis, has_stock: hasStock, months: n, gap: res.gap, slack: res.slack, message: res.message,
+      basis, has_stock: hasStock, lead: lead && { median: lead.median, usual: lead.usual, own: lead.own }, months: n, gap: res.gap, slack: res.slack, message: res.message,
       methods: sel ? split(['segment', 'method', 'alpha', 'parts', 'source'], sel.map(r => [r.segment, r.method, r.alpha, r.parts, r.source])) : null,
       next_period: perStr(M.periods[n - 1] + 1), timing_ms: tm,
     });

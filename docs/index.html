@@ -107,6 +107,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 tbody tr:last-child>*{border-bottom:0}
 th{background:var(--band);font-weight:600;position:sticky;top:0;vertical-align:bottom;line-height:1.25}
+th[scope=row]{position:static;background:none;vertical-align:top}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}td.n{white-space:nowrap}
 td b{font-weight:600}
 tr.click{cursor:pointer}tr.click:hover td,tr.sel td{background:var(--band)}
@@ -189,6 +190,12 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <div class="kpis" id="kpis"></div>
   <div id="stockBox"></div>
   <p class="note" id="basis"></p>
+  <div id="caseBox" hidden>
+  <h2 class="sec">One answer can change this plan</h2>
+  <p class="sub">When a part is not in stock, does the customer wait, or is the sale lost? TQA has not confirmed this. The table shows the plan for the two cases. When you know the answer, enter it in Settings.</p>
+  <div class="scroll"><table class="stack" id="caseTab"></table></div>
+  <p class="note" id="caseNote"></p>
+  </div>
   <h2 class="sec">What to change</h2>
   <p class="sub">Each card is one change to the way you stock parts. Select "Show parts" to see the parts and the new levels.</p>
   <div class="cards" id="cards"></div>
@@ -500,8 +507,8 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <label class="chk"><input type="checkbox" id="costsOk"> TQA has confirmed these cost values</label>
   <h2 class="sec">Ordering</h2>
   <div class="grid">
-    <label>Months between orders<input type="number" id="m_review_period" value="1" step="0.25" min="0.25" max="12"></label>
-    <label>Months from order to delivery (default)<input type="number" id="m_lead_time" value="1" step="0.25" min="0" max="24"></label>
+    <label>Months between orders (0.25 = one week)<input type="number" id="m_review_period" value="0.25" step="0.25" min="0.25" max="12"></label>
+    <label>Months from order to delivery (used only when no orders and receipts are loaded)<input type="number" id="m_lead_time" value="1" step="0.25" min="0" max="24"></label>
     <label>Plan parts sold in the last … months<input type="number" id="m_scope" value="12" min="1" max="120"></label>
     <label>Limit per order, × normal monthly sales (TMP limit, 0 = none)<input type="number" id="m_tmp_kappa" value="0" step="0.5" min="0" max="100"></label>
   </div>
@@ -518,10 +525,10 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <label>Loss of value, % per year<input type="number" id="pct_omega0" value="2" step="1" min="0" max="100"></label>
     <label>Extra loss of value per month without sales, %<input type="number" id="pct_omega1" value="1" step="0.5" min="0" max="100"></label>
     <label>Months without sales before extra loss<input type="number" id="m_tau" value="6" min="0" max="120"></label>
-    <label>Rush orders: % of shortages<input type="number" id="pct_eta" value="50" step="5" min="0" max="100"></label>
-    <label>Rush order extra cost, % of part cost<input type="number" id="pct_emergency_premium" value="20" step="5" min="0" max="1000"></label>
+    <label>Not confirmed: sales lost when a part is not in stock, %<input type="number" id="pct_lost" value="50" step="5" min="0" max="100"></label>
+    <label>Not confirmed: extra cost when the customer waits, % of part cost<input type="number" id="pct_emergency_premium" value="2" step="0.5" min="0" max="1000"></label>
     <label>Order cost per part line (₱)<input type="number" id="m_order_cost" value="50" min="0"></label>
-    <label>Chance that a wait loses the next visit, %<input type="number" id="pct_rho" value="0" step="5" min="0" max="100"></label>
+    <label>Chance that a lost sale also loses the next visit, %<input type="number" id="pct_rho" value="0" step="5" min="0" max="100"></label>
     <label>Service value of one visit (₱)<input type="number" id="m_clv" value="3000" step="500" min="0"></label>
     <label>Stock budget, average value on hand (₱, 0 = none)<input type="number" id="m_budget" value="0" step="1000000" min="0"></label>
     <label>Scrap value, % of part cost<input type="number" id="pct_salvage_rate" value="5" step="1" min="0" max="100"></label>
@@ -563,7 +570,9 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <li><b>Put parts into groups.</b> The groups use how often a part sells (ADI) and how much the amount changes (CV²). The cut-offs are 1.32 and 0.49 (Syntetos and Boylan).</li>
     <li><b>Forecast.</b> For each group, the planner tests four methods (SES, Croston, SBA, TSB) on past months. It uses the method with the smallest error.</li>
     <li><b>Optimise.</b> For each part, a mixed-integer program (MILP) selects the maximum stock level with the lowest yearly cost. It must meet the service target and the limits in Settings. The HiGHS solver finds the plan.</li>
-    <li><b>Compare.</b> The planner compares the plan with the current rule: 12-month average sales × (months between orders + months to delivery). If you load stock on hand, the planner compares with that stock.</li>
+    <li><b>Compare.</b> The planner compares the plan with the current rule: 12-month average sales × (months between orders + months to delivery). If you load a stock file, the planner compares with the stock on hand and on order. "Ready now" is then the share of one day of sales that the shelf stock can supply on the day of the file.</li>
+    <li><b>Delivery time.</b> When orders and receipts are loaded, the planner uses the days in which 9 of 10 order lines arrive. A part with 10 or more order lines in the last 12 months has its own time. The other parts use the time for all parts. A part with 3 to 9 lines uses its own usual time if that is longer.</li>
+    <li><b>Cost of a shortage.</b> Cost = share of lost sales × lost margin + share of waits × extra cost of a wait. TQA has not confirmed these two values.</li>
   </ol>
   <div class="msg" id="howEmpty">Load data or try the demo data to see the test results and the part groups.</div>
   <div id="howView" hidden>
@@ -704,7 +713,7 @@ function renderRun(r){
   for(const [id,v] of [['empty',1],['planView',0],['partsEmpty',1],['partsView',0],['howEmpty',1],['howView',0]])$(id).hidden=!!v;
   $('demoMsg').hidden=SOURCE!=='demo';
   $('headline').textContent=`Keep ${int(h.lines_rec)} part lines on the shelf. Stop stocking ${plural(r.actions[0].parts,'part line')}.`;
-  $('subline').textContent=`Parts ready when a customer asks: ${pct(h.ready_now)} now, ${pct(h.ready_rec)} with the plan. Check the stock and order every ${+applied('m_review_period')===1?'month':applied('m_review_period')+' months'}.`;
+  $('subline').textContent=`Parts ready when a customer asks: ${pct(h.ready_now)} now, ${pct(h.ready_rec)} with the plan. Check the stock and order every ${everyText(+applied('m_review_period'))}.`;
   const k=[['Part lines on the shelf',int(h.lines_rec),`Now: ${int(h.lines_now)}`],
     ['Parts ready when a customer asks',pct(h.ready_rec),`Now: ${pct(h.ready_now)}`,h.ready_rec>=h.ready_now?'good':''],
     ['Average units on the shelf',int(h.units_rec),`Now: ${int(h.units_now)}`]];
@@ -714,11 +723,11 @@ function renderRun(r){
   $('kpis').innerHTML=html;
   const e=r.extra||{};
   $('stockBox').innerHTML=r.has_stock?`<h2 class="sec">What to do now</h2><div class="cards" style="margin-bottom:10px">
-    <div class="card more"><h3>Order this month</h3><div class="n">${plural(e.order?.parts??0,'part')}</div><p>${int(e.order?.units)} units. Order up to the new maximum for each part.</p><button type="button" class="btn link" data-list="order">Show order list</button></div>
+    <div class="card more"><h3>Order now</h3><div class="n">${plural(e.order?.parts??0,'part')}</div><p>${int(e.order?.units)} units. Order up to the new maximum for each part.</p><button type="button" class="btn link" data-list="order">Show order list</button></div>
     <div class="card stop"><h3>Clear out</h3><div class="n">${plural(e.clear?.parts??0,'part')}</div><p>${int(e.clear?.units)} units. Sell or scrap these units. They cost more to keep than to clear.</p><button type="button" class="btn link" data-list="clear">Show clear-out list</button></div></div>`:
     `<p class="note">Load stock on hand (Load data) to get an order list and a clear-out list.</p>`;
   const ms=r.timing_ms?Object.values(r.timing_ms).reduce((a,b)=>a+b,0):0;
-  $('basis').textContent=`Comparison: ${r.basis}. Data: ${r.months} months. ${COSTS_OK?'Uses confirmed cost values.':'Uses assumed cost values to rank the choices.'}${ms?` Calculated in ${(ms/1000).toFixed(1)} s.`:''}`;
+  $('basis').textContent=`Comparison: ${r.basis}. Data: ${r.months} months. ${r.lead?`Delivery time from your orders and receipts: 9 of 10 order lines arrive in ${plural(r.lead.usual,'day')} or less.`:`Delivery time from Settings: ${plural(+applied('m_lead_time'),'month')}.`} ${COSTS_OK?'Uses confirmed cost values.':'Uses assumed cost values to rank the choices.'}${ms?` Calculated in ${(ms/1000).toFixed(1)} s.`:''}`;
   const cls={'Stop stocking':'stop','Keep less':'less','Keep more':'more','Start stocking':'start','No change':'same'};
   $('cards').innerHTML=r.actions.map(a=>`<div class="card ${cls[a.action]}"><h3>${esc(a.action)}</h3><div class="n">${int(a.parts)}</div>
     <p>${esc(a.help)} ${a.units_change?`Change: ${a.units_change>0?'+':''}${int(a.units_change)} units at the maximum level.`:''}${COSTS_OK&&a.cost_change?` Yearly cost: ${a.cost_change>0?'+':'−'}${pesoM(Math.abs(a.cost_change)).slice(0)}.`:''}</p>
@@ -731,6 +740,15 @@ function renderRun(r){
   $('fListWrap').hidden=!r.has_stock;
   if(r.methods)table('methTab',nice(r.methods),(c,v)=>c==='Smoothing'?v.toFixed(2):int(v));
 }
+
+/* The share of lost sales is not known, so the page always shows the plan for both cases. */
+async function renderCases(){
+  $('caseBox').hidden=true;const lost=[0.5,0],own=+applied('pct_lost')/100;if(!lost.includes(own))lost.unshift(own);
+  const r=await call('what_if',settings(),lost.map(x=>({eta:1-x})));if(!r||r.error||r.some(x=>x.error))return;
+  const name=x=>x===0?'Customers wait':x===0.5?'Half of the sales are lost':`${pct(x)} of the sales are lost`;
+  $('caseTab').innerHTML=`<thead><tr><th scope="col">Case</th><th scope="col">Part lines on the shelf</th><th scope="col">Average stock value</th><th scope="col">Parts ready when a customer asks</th></tr></thead><tbody>${r.map((x,i)=>`<tr><th scope="row">${esc(name(lost[i]))}${lost[i]===own?' <span class="tag">Used in this plan</span>':''}</th><td class="n">${int(x.headline.lines_rec)}</td><td class="n">${peso(x.headline.value_rec)}</td><td class="n">${pct(x.headline.ready_rec)}</td></tr>`).join('')}</tbody>`;
+  $('caseNote').textContent=`Each wait costs ${+applied('pct_emergency_premium')}% of the part cost. This value is also not confirmed, and a higher value gives more stock.`;
+  $('caseBox').hidden=false}
 
 /* ----------- overview (management) ----------- */
 const peso=v=>v==null||isNaN(v)?'—':Math.abs(v)>=1e6?pesoM(v):'₱'+Math.round(v).toLocaleString('en-US');
@@ -1026,6 +1044,7 @@ function renderSupply(s){SUPPLY=s||null;$('supBox').hidden=!s;if(!s)return;
   const facts=[];
   if(s.stock)facts.push(`<b>${pesoM(s.stock.value)} of stock</b>${int(s.stock.with_stock)} parts are on the shelf. ${int(s.stock.not_moving)} of them (${pesoM(s.stock.not_moving_value)}) had no use in the last 6 months.`);
   if(s.open)facts.push(`<b>${plural(s.open.recent_lines,'order line')} on the way</b>The value is ${pesoM(s.open.recent_value)}. ${s.stock?'The order list counts these units.':'Load a stock month file to use these units in the order list.'}`);
+  if(s.lead)facts.push(`<b>Usual delivery time: ${plural(s.lead.median,'day')}</b>9 of 10 order lines arrive in ${plural(s.lead.usual,'day')} or less. The plan uses this time. ${plural(s.lead.own,'part')} with many orders ${s.lead.own===1?'has its':'have their'} own delivery time.`);
   if(s.match&&s.match.in_receipts)facts.push(`<b>Orders and receipts agree for ${pct(s.match.qty_agrees/s.match.in_receipts)}</b>The planner compared the units on ${int(s.match.in_receipts)} order lines that have a receipt.`);
   $('supNotes').innerHTML=s.notes.filter(n=>n.level==='warn').map(n=>`<div class="flag check"><b>Check</b>${esc(n.text)}</div>`).join('')+facts.map(t=>`<div class="flag">${t}</div>`).join('')+
     (s.notes.some(n=>n.level!=='warn')?`<details><summary>What the planner did not use, and other notes</summary><ul>${s.notes.filter(n=>n.level!=='warn').map(n=>`<li>${esc(n.text)}</li>`).join('')}</ul></details>`:'')}
@@ -1142,9 +1161,11 @@ function showFieldError(e,msg){const id=e.id+'_err';let m=$(id);
   m.textContent=msg;e.setAttribute('aria-invalid','true');e.setAttribute('aria-describedby',id)}
 function checkFields(){const bad=[];for(const e of FIELDS){const m=fieldError(e);showFieldError(e,m);if(m)bad.push([e,m])}return bad}
 function settings(){const o={...group('m_'),...group('pct_',100)};
-  o.omega_max=0.5;return o}
+  o.eta=1-o.lost;delete o.lost;o.omega_max=0.5;return o}
+/* 0.25 months in the settings means one week. */
+const everyText=m=>m===0.25?'week':m===0.5?'2 weeks':m===1?'month':`${m} months`;
 async function runAll(){const r=await call('run',settings());if(!r)return false;if(r.error){fault(r.error);return false}
-  renderRun(r);wiReset();renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();await refreshPms();await refreshVeh();await refreshMix();await refreshFlags();OV=await call('overview');renderOverview();
+  renderRun(r);await renderCases();wiReset();renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();await refreshPms();await refreshVeh();await refreshMix();await refreshFlags();OV=await call('overview');renderOverview();
   $('fcEmpty').hidden=true;$('fcView').hidden=false;fcRefreshNote();if(!FCLAST)await fcRun(null,+$('fcH').value);await fcAutoSave();await loadParts();ANALYST=false;return true}
 async function loadParts(){
   const f={action:$('fAction').value,group:$('fGroup').value,q:$('fQ').value,list:$('fList').value};

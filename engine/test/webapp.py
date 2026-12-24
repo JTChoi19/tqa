@@ -88,6 +88,19 @@ def _params(p):
     return opt.Params(**q)
 
 
+def _now_from_stock(cur, inp, level):
+    """The real stock on the day of the file, in place of the nearest level that the model can choose."""
+    c, day = cur.reindex(inp.index).copy(), 12 / 365.25
+    oh, mu, sg = inp["on_hand"].fillna(0).clip(lower=0), inp["mu"].fillna(0).clip(lower=0), inp["sigma"].fillna(0).clip(lower=0)
+    m = mu * day
+    var = np.maximum(sg ** 2, mu) * day
+    short = np.asarray(opt._loss_vec(oh.to_numpy(float), m.to_numpy(float), var.to_numpy(float)), float)
+    fill = np.where(mu > 0, np.where(oh > 0, np.clip(1 - short / np.where(m > 0, m, 1), 0, 1), 0.0), 1.0)
+    c["cost"] = c["h"] * oh + 12 * mu * (1 - fill) * c["s"] + c["order_cost"]
+    c["S"], c["OH"], c["fill_rate"] = level.clip(lower=0), oh, fill
+    return c
+
+
 def run(settings_json="{}"):
     s = json.loads(settings_json)
     M, caps, master = ST["monthly"], ST["caps"], ST["master"].copy()
@@ -125,12 +138,15 @@ def run(settings_json="{}"):
     has_stock = stock is not None and "on_hand" in inp and inp["on_hand"].notna().any()
     Pi = (inp["lead_time"].fillna(p.lead_time) if "lead_time" in inp else p.lead_time) + p.review_period
     if has_stock:
-        cur_lv = inp["on_hand"].fillna(0)
-        basis = "Stock on hand from your file"
+        on_order = inp["on_order"].fillna(0) if "on_order" in inp else 0.0
+        cur_lv = inp["on_hand"].fillna(0) + on_order
+        basis = "Stock on hand and on order from your file"
     else:
         cur_lv = np.ceil(M.iloc[:, -12:].mean(axis=1).reindex(inp.index).fillna(0) * Pi)
         basis = f"Estimated current rule: average monthly sales of the last {min(12, n)} months × {float(Pi.mean() if hasattr(Pi, 'mean') else Pi):g} months"
     cur = opt.evaluate_levels(cand_all, cur_lv)
+    if has_stock:
+        cur = _now_from_stock(cur, inp, cur_lv)
     plan = res["plan"].join(inp[["mu", "unit_cost"] + [c for c in ["on_hand", "critical"] if c in inp]])
     plan = plan.join(S[["description"]], how="left")
     if has_stock:
@@ -141,6 +157,11 @@ def run(settings_json="{}"):
     S["prior"] = M.iloc[:, :-3].mean(axis=1) if n > 3 else 0.0
     out = rec.build(plan, S.assign(n_months=n), cur, p.review_period, has_stock)
     t = out.pop("table")
+    if has_stock:  # lines on the shelf now: stock on hand only, without the stock on order
+        shelf = (inp["on_hand"].fillna(0) > 0).reindex(t.index)
+        out["headline"]["lines_now"] = int(shelf.sum())
+        for g in out["rules"]:
+            g["lines_now"] = int(shelf[t["group"] == g["group"]].sum())
     t["n_months"] = n
     ST.update(S=S, Fd=Fd, nxt=nxt, sigma=sigma, used=used, sel=sel, plan=t, inp=inp, p=p, cand=cand,
               cur=cur, beta=beta)

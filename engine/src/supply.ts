@@ -209,6 +209,38 @@ export function plannerStock(s: Supply): { parts: string[]; cols: Record<string,
   return { parts, cols };
 }
 
+/** Delivery times in days, from the order date to the first receipt of each order line in the last 12 months of receipts. */
+export interface LeadTimes { lines: number; median: number; usual: number; own: number; by: Map<string, number> }
+/** An order line can come late, so the plan uses the days in which 9 of 10 lines arrive, not the average. */
+const LEAD_Q = 0.9, OWN_MIN = 10, SOME_MIN = 3;
+export const DAYS_PER_MONTH = 365.25 / 12;
+export function leadTimes(s: Supply): LeadTimes | null {
+  const o = s.orders, r = s.receipts;
+  if (!o || !r) return null;
+  const first = new Map<string, number>(), ordered = new Map<string, number>();
+  const low = (m: Map<string, number>, k: string, d: number) => { if (!(m.get(k)! <= d)) m.set(k, d); };
+  for (let i = 0; i < r.n; i++) if (r.qty[i] > 0) low(first, r.po[i] + '|' + r.material[i], r.day[i]);
+  for (let i = 0; i < o.n; i++) if (!o.cancelled[i]) low(ordered, o.po[i] + '|' + o.material[i], o.day[i]);
+  const all: number[] = [], per = new Map<string, number[]>();
+  for (const [k, d] of ordered) {
+    const g = first.get(k);
+    if (g === undefined || s.as_of - g > 365) continue;
+    const days = Math.max(g - d, 1), m = k.slice(k.indexOf('|') + 1);
+    all.push(days);
+    if (!per.has(m)) per.set(m, []);
+    per.get(m)!.push(days);
+  }
+  if (all.length < OWN_MIN) return null;
+  const q = (a: number[], p: number) => a.sort((x, y) => x - y)[Math.ceil(p * a.length) - 1];
+  const usual = q(all, LEAD_Q), by = new Map<string, number>();
+  let own = 0;
+  for (const [m, a] of per) {
+    // few order lines say little: use the time for all parts, unless this part is usually slower
+    if (a.length >= OWN_MIN) { by.set(m, q(a, LEAD_Q)); own++; } else if (a.length >= SOME_MIN) by.set(m, Math.max(usual, median(a)));
+  }
+  return { lines: all.length, median: median(all), usual, own, by };
+}
+
 /** What the files say about each part, for the dead stock page: name, group and receipts. Periods are year * 12 + month - 1. */
 export interface PartFacts {
   description: Map<string, string>; group: Map<string, string>;
@@ -249,7 +281,7 @@ function gaps(kind: 'orders' | 'receipts', files: FileData[], day: Int32Array): 
 
 export interface SupplyReport {
   files: { kind: SupplyKind; label: string; files: string[]; lines: number; parts: number; from: string; to: string; missing_months: string[] }[];
-  notes: Note[]; has_stock: boolean; as_of: string;
+  notes: Note[]; has_stock: boolean; as_of: string; lead: { lines: number; median: number; usual: number; own: number } | null;
   open: { recent_lines: number; recent_value: number; stale_lines: number; stale_value: number } | null;
   match: { order_lines: number; in_receipts: number; qty_agrees: number } | null;
   stock: { parts: number; with_stock: number; value: number; not_moving: number; not_moving_value: number } | null;
@@ -302,7 +334,8 @@ export function supplyReport(files: SupplyFiles, s: Supply): SupplyReport {
       if (hasUse && t.periods.reduce((a, p) => a + or0(p[i]), 0) <= 0) { stock.not_moving++; stock.not_moving_value += v; }
     }
   }
-  if (s.stock) notes.push({ level: 'info', text: 'The "now" figures in the plan use the stock on the day of the stock file. A part with no stock on that day counts as not ready, so "ready now" is lower than in normal use.' });
+  if (s.stock) notes.push({ level: 'info', text: '"Ready now" in the plan is the share of one day of sales that the shelf stock can supply on the day of the stock file.' });
   notes.sort((a, b) => (a.level === b.level ? 0 : a.level === 'warn' ? -1 : 1));
-  return { files: out, notes, has_stock: !!s.stock, as_of: Number.isNaN(s.as_of) ? '' : dayStr(s.as_of), open, match, stock };
+  const l = leadTimes(s), lead = l && { lines: l.lines, median: l.median, usual: l.usual, own: l.own };
+  return { files: out, notes, lead, has_stock: !!s.stock, as_of: Number.isNaN(s.as_of) ? '' : dayStr(s.as_of), open, match, stock };
 }
