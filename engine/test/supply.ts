@@ -122,12 +122,15 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.deepEqual(d.receipts, { first: '2024-01', last: '2025-12' });
   assert.deepEqual([row('OLD').last_receipt_month, row('OLD').months_since_last_receipt, row('NEVER').last_receipt_month], ['2024-05', 19, '']);
   assert.deepEqual([row('BACK').units_received_last_12_months, row('BACK').unsold_units_received_last_12_months, row('BACK').value_of_unsold_units_received], [3, 3, 60]);
-  assert.match(row('BACK').suggested_action, /discount$/); assert.match(row('NEVER').suggested_action, /^Scrap/);
+  assert.match(row('BACK').suggested_action, /^Keep/); // it came in 2 months ago assert.match(row('NEVER').suggested_action, /^Scrap/);
   // a part that first came in during the last 12 months is new, and a part with use in the stock file is not dead
   assert.equal(row('FRESH').status, 'New'); assert.deepEqual(d.fresh, { parts: 1, value: 100 });
   assert.ok(!all.rows.data.some(x => x[0] === 'USED'));
   assert.deepEqual((e.clearList({}) as any).data.map((x: any) => x[0]), ['NEVER', 'OLD', 'BACK']); // the plan still keeps OLD, so the page suggests to keep it
   assert.match(row('OLD').suggested_action, /plan still stocks/);
+  // the groups to approve: NEVER has no movement, BACK came in 2 months ago, and the plan still keeps OLD
+  const cl: any = e.clearList({}), gi = cl.columns.indexOf('clear_group');
+  assert.deepEqual(cl.data.map((x: any) => x[gi]), [1, 3, 3]);
   assert.deepEqual(d.not_moving, { value: 1530, total: 1740 }); // the stock file shows use for USED only (7 x 30), so LIVE counts too
   assert.deepEqual([row('NEVER').description, row('NEVER').material_group], ['NEVER name', 'General']);
   assert.deepEqual(d.recent, { parts: 1, units: 3, value: 60 }); assert.deepEqual((e.stopList({}) as any).data.map((x: any) => x[0]), ['BACK']);
@@ -136,6 +139,22 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.deepEqual([e.deadParts({ receipt: 'Recent' }).total, e.deadParts({ receipt: 'None' }).total], [1, 1]);
   e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'BACK', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
   e.clearSupply(); assert.equal((e.dead({}) as any).receipts, null);
+}
+// how many parts of each group sold later, with the stock rebuilt at two past dates
+{
+  const e = new Engine(highs), S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date'], rows: string[][] = [];
+  const day = (m: number) => `${2024 + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-10`, sell = (p: string, ...m: number[]) => m.forEach(x => rows.push([p, '1', '50', '70', 'General', day(x)]));
+  for (let m = 0; m < 24; m++) sell('LIVE', m);
+  sell('AGAIN', 0, 22); sell('GONE', 1, 21); sell('YEAR', 3); // the last month is 23, so the test dates are months 13 and 19
+  e.loadTables([T('s.csv', '', S, ...rows)]); assert.deepEqual(e.soldLater(), []);
+  const g = (d: string, mat: string, q: string) => [d, mat, q, 'D' + d + mat, '10', 'P', '1', '101'], st = (m: string, oh: string) => [m, m + ' name', oh, 'J', '0', '10'];
+  // GONE sold its last unit in month 21 and is not in the stock file. LATE came in after both dates. FRESH was new at month 13 and 19.
+  e.loadSupply([T('st.xlsx', 'S', ST, st('LIVE', '3'), st('AGAIN', '0'), st('YEAR', '2'), st('NEVER', '1'), st('LATE', '4'), st('FRESH', '2')),
+    T('gr.xlsx', '', GR, g('2024-01-05', 'LIVE', '30'), g('2025-11-05', 'LATE', '4'), g('2025-01-20', 'FRESH', '2'))]);
+  assert.deepEqual(e.soldLater(), [
+    { at: '2025-02', months: 10, parts: [1, 2, 1], sold: [0, 2, 0] }, // NEVER; AGAIN and GONE; YEAR (10 months)
+    { at: '2025-08', months: 4, parts: [1, 3, 0], sold: [0, 2, 0] },
+  ]);
 }
 // sales from old stock: the last receipt is more than 6 months before the sale, or there is none
 {

@@ -89,7 +89,7 @@ export function parseDay(v: Cell): number {
   return new Date(t).getUTCMonth() === m ? t / 86400000 : NaN;
 }
 export const dayStr = (d: number) => new Date(d * 86400000).toISOString().slice(0, 10);
-const perOfDay = (d: number) => { const t = new Date(d * 86400000); return mkPer(t.getUTCFullYear(), t.getUTCMonth() + 1); };
+export const perOfDay = (d: number) => { const t = new Date(d * 86400000); return mkPer(t.getUTCFullYear(), t.getUTCMonth() + 1); };
 
 const txt = (r: Cell[], i: number | undefined) => (i === undefined ? '' : String(r[i] ?? '').trim());
 const num = (r: Cell[], i: number | undefined) => (i === undefined ? NaN : toNum(r[i]));
