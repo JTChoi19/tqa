@@ -15,6 +15,7 @@ import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
 import { pmsParts, PMS_COLS } from './pmsparts';
 import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, DAYS_PER_MONTH, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
+import { openList, OPEN_COLS, RISK_COLS, supplyPage, supplySummary, type OpenFilter } from './supplypage';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
@@ -49,7 +50,7 @@ export class Engine {
     const phi = caps.has_customer ? partPhi(d.lines, d.monthly) : new Float64Array(d.monthly.parts.length);
     this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null, ret: null, veh: this.st.vehDemo ? null : this.st.veh ?? null };
     if (sp.supply.length || this.supplyFiles.size) {
-      const r = this.loadSupply(sp.supply);
+      const r = this.loadSupply(sp.supply, demo);
       return { caps, audit: d.audit, source: 'upload', supply: r.supply, stock: r.stock };
     }
     return { caps, audit: d.audit, source: 'upload' };
@@ -446,6 +447,25 @@ export class Engine {
     if (!o.ok) return '';
     return toCsv(PMS_COLS.map(c => c[0]), o.rows.map((x: any) => PMS_COLS.map(([, k]) => x[k])));
   }
+
+  // ---- supply page: parts that can run out, late deliveries, old open orders ----
+  private supplyRes() {
+    if (!this.supply) return null;
+    const S: Seg | undefined = this.st.S, idx = new Map((S?.parts ?? []).map((p, i) => [p, i]));
+    return supplyPage(this.supply, this.lead, this.st.hasStock ? this.st.plan : null, p => S?.movement[idx.get(p) ?? -1] === 'Fast-moving');
+  }
+  supplyView() {
+    const d = this.supplyRes();
+    return d && { ...supplySummary(d), risk: split([...RISK_COLS], d.risk.map(r => RISK_COLS.map(k => r[k]))) };
+  }
+  openOrders(f: OpenFilter = {}) {
+    const d = this.supplyRes();
+    if (!d) return null;
+    const l = openList(d, f);
+    return { total: l.length, value: l.reduce((a, r) => a + r.value, 0), rows: split([...OPEN_COLS], l.slice(0, 300).map(r => OPEN_COLS.map(k => r[k]))) };
+  }
+  openCsv(f: OpenFilter = {}): string { const d = this.supplyRes(); return d ? toCsv([...OPEN_COLS], openList(d, f).map(r => OPEN_COLS.map(k => r[k]))) : ''; }
+  riskCsv(): string { const d = this.supplyRes(); return d ? toCsv([...RISK_COLS], d.risk.map(r => RISK_COLS.map(k => r[k]))) : ''; }
 
   /** Management overview: parts sales and gross profit by month. */
   overview() {

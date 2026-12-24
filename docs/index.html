@@ -166,6 +166,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <a href="#decisions" data-t="decisions">Stock decisions</a>
   <a href="#parts" data-t="parts" data-for="parts">Parts list</a>
   <a href="#dead" data-t="dead">Dead stock</a>
+  <a href="#supply" data-t="supply">Supply</a>
   <a href="#ret" data-t="ret">Customer retention</a>
   <a href="#mix" data-t="mix">Sales mix</a>
   <a href="#fcheck" data-t="fcheck">Forecast check</a>
@@ -334,6 +335,29 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 </section>
 
 <!-- ============ SALES MIX ============ -->
+<section id="supply" hidden>
+  <div id="spEmpty"><h1 class="pg">Supply</h1><div class="msg info">This page needs your purchase orders. Goods receipts and the stock month file make it complete. <a href="#load">Load the files</a>, or try the demo orders there.</div></div>
+  <div id="spView" hidden>
+  <div class="hero"><h1 id="spHead">Supply</h1><p id="spSub"></p></div>
+  <div class="kpis" id="spKpis"></div>
+  <p class="note" id="spBasis"></p>
+  <div id="riskBox">
+    <h2 class="sec">Fast-moving parts to order or follow up first</h2>
+    <p class="sub" id="riskSub"></p>
+    <div class="scroll tall"><table class="stack" id="riskTab"></table></div>
+    <div class="row"><button type="button" class="btn" id="dlRisk" hidden>Download this list (CSV)</button><button type="button" class="btn sec" id="copyRisk">Copy this list (CSV)</button><span class="note" id="riskNote" role="status"></span></div>
+  </div>
+  <h2 class="sec">Open orders</h2>
+  <p class="sub" id="openSub"></p>
+  <div class="row">
+    <label style="flex:1 1 200px">Status<select id="oStatus"><option value="Late">Late</option><option value="Old">Old open orders</option><option value="On time">On time</option><option value="All">All</option></select></label>
+    <label style="flex:2 1 220px">Search part number, name or order number<input id="oQ" type="search" placeholder="For example DEMO-0030"></label>
+  </div>
+  <div class="scroll tall"><table class="stack" id="openTab"></table></div>
+  <p class="note" id="openNote" role="status"></p>
+  <div class="row"><button type="button" class="btn" id="dlOpen" hidden>Download this list (CSV)</button><button type="button" class="btn sec" id="copyOpen">Copy this list (CSV)</button><span class="note" id="openCopyNote" role="status"></span></div>
+  </div>
+</section>
 <section id="mix" hidden>
   <div id="mixEmpty"><h1 class="pg">Sales mix</h1><div class="msg info">There is no data yet. <a href="#load">Load your data</a>, or try the demo data there.</div></div>
   <div id="mixView" hidden>
@@ -572,6 +596,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <li><b>Optimise.</b> For each part, a mixed-integer program (MILP) selects the maximum stock level with the lowest yearly cost. It must meet the service target and the limits in Settings. The HiGHS solver finds the plan.</li>
     <li><b>Compare.</b> The planner compares the plan with the current rule: 12-month average sales × (months between orders + months to delivery). If you load a stock file, the planner compares with the stock on hand and on order. "Ready now" is then the share of one day of sales that the shelf stock can supply on the day of the file.</li>
     <li><b>Delivery time.</b> When orders and receipts are loaded, the planner uses the days in which 9 of 10 order lines arrive. A part with 10 or more order lines in the last 12 months has its own time. The other parts use the time for all parts. A part with 3 to 9 lines uses its own usual time if that is longer.</li>
+    <li><b>Supply page.</b> A fast-moving part sold in half of the months or more. It can run out when its stock is less than the forecast sales during the delivery time. An order line is late when it is open for more days than 9 of 10 order lines need, and old after 90 days.</li>
     <li><b>Cost of a shortage.</b> Cost = share of lost sales × lost margin + share of waits × extra cost of a wait. TQA has not confirmed these two values.</li>
   </ol>
   <div class="msg" id="howEmpty">Load data or try the demo data to see the test results and the part groups.</div>
@@ -1054,7 +1079,7 @@ function supplyMsg(r,demo){const ig=(r.ignored||[]).length?` These files were no
   const what=r.source==='template'?'The stock file is loaded.':demo?'The demo orders, receipts and stock are loaded. They are fake data.':'The files are loaded.';
   loadMsg(what+st+ig+(window.CAPS?'':' Load the sales files to make the plan.'),true)}
 async function supplyDone(r,demo){if(!r)return;if(r.error){loadMsg(esc(r.error));return}
-  renderSupply(r.supply);if(window.CAPS){if(!(await runAll()))return;renderReady(window.CAPS)}else await refreshDead();supplyMsg(r,demo)}
+  renderSupply(r.supply);if(window.CAPS){if(!(await runAll()))return;renderReady(window.CAPS)}else{await refreshDead();await refreshSupplyPage()}supplyMsg(r,demo)}
 async function loadSupply(files){if(!files.length||!LIVE)return;
   let held;try{held=await bytes(files)}catch(e){fault(e);return}
   const data=copyOf(held);
@@ -1062,6 +1087,27 @@ async function loadSupply(files){if(!files.length||!LIVE)return;
   try{r=await ask('load_supply',[data],data.map(d=>d.data))}catch(e){console.error(e);fault(e)}finally{busy(false)}
   if(r&&!r.error){const ig=new Set(r.ignored||[]);await holdSupply(held.filter(f=>!ig.has(f.name)))}
   await supplyDone(r)}
+
+/* ----------- supply page ----------- */
+let SP=null;
+const openFilter=()=>({status:$('oStatus').value,q:$('oQ').value});
+async function refreshSupplyPage(){if(!LIVE)return;SP=SUPPLY?await call('supply_view'):null;const ok=!!SP&&SP.has_orders;$('spEmpty').hidden=ok;$('spView').hidden=!ok;if(!ok)return;renderSupplyPage();await loadOpen()}
+function renderSupplyPage(){const s=SP,risk=s.has_stock&&!!RUN;
+  $('riskBox').hidden=!risk;
+  $('spHead').textContent=risk&&!s.at_risk?'No fast-moving part is at risk.':risk?`${plural(s.out,'fast-moving part')} ${s.out===1?'is':'are'} out of stock.${s.out_not_ordered?` Order ${int(s.out_not_ordered)} now.`:''}`:s.has_lead?`${plural(s.late.lines,'order line')} ${s.late.lines===1?'is':'are'} late.`:`${plural(s.late.lines+s.on_time.lines+s.old.lines,'order line')} ${s.late.lines+s.on_time.lines+s.old.lines===1?'is':'are'} open.`;
+  $('spSub').textContent=risk?`${s.out_not_ordered?`${plural(s.out_not_ordered,'part')} without stock ${s.out_not_ordered===1?'has':'have'} no open order. Order these parts first. Then ask`:'Ask'} the supplier about the ${plural(s.late.lines,'late order line')}.`:'Load the sales files and the stock month file to see the parts that can run out.';
+  const k=(risk?[['Fast-moving parts out of stock',int(s.out),`Of ${int(s.fast)} fast-moving parts that the plan keeps`,1],['More parts that can run out',int(s.at_risk-s.out),'Before a new order can arrive']]:[])
+    .concat([['Late order lines',s.has_lead?int(s.late.lines):'—',s.has_lead?peso(s.late.value):'Needs goods receipts',s.late.lines>0],['Old open order lines',int(s.old.lines),`${peso(s.old.value)}, open more than ${s.stale_days} days`]]);
+  $('spKpis').innerHTML=k.map(([l,v,t,w])=>`<div class="kpi${w?' warn':''}"><span>${esc(l)}</span><b>${esc(v)}</b><i>${esc(t)}</i></div>`).join('');
+  $('spBasis').textContent=`Days are counted to ${s.as_of}, the last day in the files. The stock is from the day of the stock file, which can be a different day.`;
+  $('riskSub').textContent='Fast-moving parts sold in half of the months or more. The list shows those with no stock, or with less stock than the sales before a new order can arrive. The parts with the largest monthly cost of sales are first.';
+  const t=s.risk,c=x=>t.columns.indexOf(x);
+  $('riskTab').innerHTML=`<thead><tr>${['Part number','Name','Status','On hand','On order','Order now','Forecast / month','Days of stock','Delivery days'].map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.data.map(r=>`<tr><td style="white-space:nowrap">${esc(r[0])}</td><td>${esc(r[c('description')])}</td><td><span class="tag ${r[c('status')]==='Out of stock'?'stop':'risk'}">${esc(r[c('status')])}</span></td><td class="n">${int(r[c('on_hand')])}</td><td class="n">${int(r[c('on_order')])}${r[c('late_lines')]?' (late)':''}</td><td class="n"><b>${int(r[c('order_qty')])}</b></td><td class="n">${(r[c('per_month')]??0).toFixed(1)}</td><td class="n">${(r[c('days_left')]??0).toFixed(0)}</td><td class="n">${r[c('delivery_days')]==null?'—':int(r[c('delivery_days')])}</td></tr>`).join('')||'<tr><td colspan="9">No fast-moving part is at risk.</td></tr>'}</tbody>`;
+  $('openSub').textContent=(s.has_lead?'Late: the line is open for more days than 9 of 10 order lines need. Ask the supplier for a date. ':'')+`Old: open for more than ${s.stale_days} days. The plan does not count these units. Ask the supplier, or close the line in SAP.`}
+async function loadOpen(){if(!LIVE||!SP?.has_orders)return;const o=await call('open_orders',openFilter());if(!o)return;
+  const t=o.rows,c=x=>t.columns.indexOf(x),tag={Late:'stop',Old:'nosale','On time':'same'};
+  $('openTab').innerHTML=`<thead><tr>${['Order number','Part number','Name','Status','Order date','Days open','Units','Value','Part in stock'].map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.data.map(r=>`<tr><td style="white-space:nowrap">${esc(r[0])}</td><td style="white-space:nowrap">${esc(r[1])}</td><td>${esc(r[2])}</td><td><span class="tag ${tag[r[c('status')]]}">${esc(r[c('status')])}</span></td><td style="white-space:nowrap">${esc(r[c('order_date')])}</td><td class="n">${int(r[c('days_open')])}</td><td class="n">${int(r[c('units')])}</td><td class="n">${peso(r[c('value')])}</td><td>${({Yes:'No',No:'Yes'})[r[c('out_of_stock')]]||'—'}</td></tr>`).join('')||'<tr><td colspan="9">No order lines.</td></tr>'}</tbody>`;
+  $('openNote').textContent=`${plural(o.total,'order line')}, ${peso(o.value)}.`+(o.total>300?' The list shows the first 300. The CSV has all of them.':'')}
 
 /* ----------- parts for coming PMS visits ----------- */
 let PMS=null;
@@ -1166,7 +1212,7 @@ function settings(){const o={...group('m_'),...group('pct_',100)};
 const everyText=m=>m===0.25?'week':m===0.5?'2 weeks':m===1?'month':`${m} months`;
 async function runAll(){const r=await call('run',settings());if(!r)return false;if(r.error){fault(r.error);return false}
   renderRun(r);await renderCases();wiReset();renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();await refreshPms();await refreshVeh();await refreshMix();await refreshFlags();OV=await call('overview');renderOverview();
-  $('fcEmpty').hidden=true;$('fcView').hidden=false;fcRefreshNote();if(!FCLAST)await fcRun(null,+$('fcH').value);await fcAutoSave();await loadParts();ANALYST=false;return true}
+  $('fcEmpty').hidden=true;$('fcView').hidden=false;fcRefreshNote();if(!FCLAST)await fcRun(null,+$('fcH').value);await fcAutoSave();await loadParts();await refreshSupplyPage();ANALYST=false;return true}
 async function loadParts(){
   const f={action:$('fAction').value,group:$('fGroup').value,q:$('fQ').value,list:$('fList').value};
   if(!LIVE||!RUN)return;
@@ -1274,6 +1320,11 @@ live(loadRet,'rQ','rStatus','rModel','rType');
 $('dlRet').onclick=()=>{if(!LIVE||!RUN){$('retCopyNote').textContent='Load data first.';return}
   call('ret_csv',retFilter(),retSettings()).then(t=>t!=null&&download(t,`tqa_pms_followup_${new Date().toISOString().slice(0,10)}.csv`,'retCopyNote','List downloaded.',true))};
 $('copyRet').onclick=()=>{if(!LIVE||!RUN){$('retCopyNote').textContent='Load data first.';return}call('ret_csv',retFilter(),retSettings()).then(t=>t!=null&&copy(t,'retCopyNote','List copied. Paste it into Excel.'))};
+live(loadOpen,'oQ','oStatus');
+$('dlOpen').onclick=()=>call('open_csv',openFilter()).then(t=>t!=null&&download(t,`tqa_open_orders_${new Date().toISOString().slice(0,10)}.csv`,'openCopyNote','List downloaded.',true));
+$('copyOpen').onclick=()=>call('open_csv',openFilter()).then(t=>t!=null&&copy(t,'openCopyNote','List copied. Paste it into Excel.'));
+$('dlRisk').onclick=()=>call('risk_csv').then(t=>t!=null&&download(t,`tqa_parts_at_risk_${new Date().toISOString().slice(0,10)}.csv`,'riskNote','List downloaded.',true));
+$('copyRisk').onclick=()=>call('risk_csv').then(t=>t!=null&&copy(t,'riskNote','List copied. Paste it into Excel.'));
 live(loadDead,'dQ','dStatus','dWay','dGroup','dRec');
 $('dlCnt').onclick=()=>call('count_csv',deadSettings()).then(t=>t!=null&&download(t,`tqa_count_sheet_${new Date().toISOString().slice(0,10)}.csv`,'cntNote','Count sheet downloaded.',true));
 $('copyCnt').onclick=()=>call('count_csv',deadSettings()).then(t=>t!=null&&copy(t,'cntNote','Count sheet copied. Paste it into Excel.'));
@@ -1327,7 +1378,7 @@ async function restore(){let kept={};
     APPLIED=readFields();wiReset();COSTS_OK=!!kept.settings.costsOk;$('costsOk').checked=COSTS_OK;$('costMsg').hidden=COSTS_OK}
   delete kept.settings;Object.assign(HELD,kept);await keepStatus();
   if(kept.sales){$('emptyNote').textContent='Loading your saved files…';await useSales(kept.sales,true);$('emptyNote').textContent='The calculator is ready.'}
-  else if(kept.supply)renderSupply(await replaySupply())}
+  else if(kept.supply){renderSupply(await replaySupply());await refreshSupplyPage()}}
 /* Read the sales files, then the other files that are already loaded, and make the plan once. */
 async function loadSales(files){if(!files.length||!LIVE)return;
   let data;try{data=await bytes(files)}catch(e){fault(e);return}
@@ -1356,7 +1407,7 @@ const take=e=>{const f=[...e.target.files];e.target.value='';return f};
 $('fileSales').onchange=e=>loadSales(take(e));
 $('fileStock').onchange=e=>loadSupply(take(e));
 $('supClear').onclick=async()=>{const had=!!(RUN?.has_stock||RUN?.lead);if(!(await call('clear_supply')))return;await dropSupply();renderSupply(null);
-  if(had&&window.CAPS){await runAll();renderReady(window.CAPS)}else await refreshDead();loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('fileStock').focus()};
+  if(had&&window.CAPS){await runAll();renderReady(window.CAPS)}else await refreshDead();await refreshSupplyPage();loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('fileStock').focus()};
 for(const [z,inp] of [['dropSales','fileSales'],['dropStock','fileStock'],['dropVeh','fileVeh']]){const d=$(z);
   d.ondragover=e=>{e.preventDefault();d.classList.add('hot')};d.ondragleave=()=>d.classList.remove('hot');
   d.ondrop=e=>{e.preventDefault();d.classList.remove('hot');if(inp==='fileSales')loadSales([...e.dataTransfer.files]);else if(inp==='fileVeh')loadVeh([...e.dataTransfer.files]);else loadSupply([...e.dataTransfer.files])}}
@@ -1378,7 +1429,7 @@ const CAN_DOWNLOAD=(()=>{try{return window.self===window.top}catch(e){return fal
 const download=(text,name,el,msg,bom)=>{try{const u=URL.createObjectURL(new Blob([(bom?'\ufeff':'')+text],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$(el).textContent=msg}
   catch(e){$(el).textContent='The browser blocked the download. Use the copy button.'}};
-if(CAN_DOWNLOAD){$('dlMix').hidden=false;$('dlPms').hidden=false;$('dlCsv').hidden=false;$('dlTpl').hidden=false;$('dlDead').hidden=false;$('dlCnt').hidden=false;$('dlRet').hidden=false;$('dlFc').hidden=false}
+if(CAN_DOWNLOAD){$('dlRisk').hidden=false;$('dlOpen').hidden=false;$('dlMix').hidden=false;$('dlPms').hidden=false;$('dlCsv').hidden=false;$('dlTpl').hidden=false;$('dlDead').hidden=false;$('dlCnt').hidden=false;$('dlRet').hidden=false;$('dlFc').hidden=false}
 $('dlTpl').onclick=()=>download(TPL,'stock_template.csv','tplNote','Template downloaded. Open it in Excel, add your parts, and save as CSV.');
 $('dlCsv').onclick=()=>{if(!LIVE||!RUN){$('copyNote').textContent='Load data first.';return}
   call('plan_csv').then(t=>t!=null&&download(t,`tqa_stock_plan_${new Date().toISOString().slice(0,10)}.csv`,'copyNote','List downloaded.',true))};

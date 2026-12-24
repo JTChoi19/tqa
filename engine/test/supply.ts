@@ -87,6 +87,7 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
 // fake and real files do not mix, unknown files are named, and the newest stock file is used
 {
   const e = new Engine(highs); e.loadTables([sales], true); e.loadSupply(sup, true);
+  const again: any = e.loadTables([sales], true); assert.equal(again.supply.files.length, 3); // the demo sales again: the demo orders stay
   const u: any = e.loadTables([sales]); assert.equal(u.supply, undefined); assert.equal(plan(e), base);
   const x: any = e.loadSupply([...sup, demo('demo_vehicle_sales.csv')]); assert.deepEqual(x.ignored, ['demo_vehicle_sales.csv']);
   const csv: any = e.loadStock(readFileSync(new URL('../../demo/demo_stock.csv', import.meta.url), 'utf8'));
@@ -120,6 +121,18 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.equal(e.countCsv({ count_parts: 1 }).trim().split('\n').length, 2);
   e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'FRESH', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
   e.clearSupply(); assert.equal((e.dead({}) as any).receipts, null);
+}
+// supply page: out of stock, late and old lines
+{
+  const e: any = new Engine(highs); assert.equal(e.supplyView(), null);
+  e.loadTables([sales, ...sup]); e.run({ review_period: 0.25 });
+  const v = e.supplyView(), all = e.openOrders({ status: 'All' });
+  assert.equal(v.late.lines + v.on_time.lines, 12); assert.equal(v.old.lines, 8); assert.equal(all.total, 20);
+  assert.equal(e.openOrders({ status: 'Old' }).total, 8); assert.equal(e.openCsv({ status: 'Late' }).trim().split('\n').length, v.late.lines + 1);
+  const c = (k: string) => v.risk.columns.indexOf(k);
+  assert.ok(v.at_risk <= v.fast);
+  for (const r of v.risk.data) assert.ok(r[c('on_hand')] === 0 ? r[c('status')] === 'Out of stock' : r[c('days_left')] < r[c('delivery_days')]);
+  const o: any = new Engine(highs); o.loadSupply([sup[0]]); assert.equal(o.supplyView().late.lines, 0); assert.equal(o.supplyView().at_risk, 0);
 }
 // "now" with a stock file is the real stock, and a part that does not sell gets "Stop stocking"
 {

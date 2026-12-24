@@ -269,6 +269,10 @@ gr_out = pd.DataFrame(gr_rows).sort_values(["Posting Date", "Material Document"]
 total = {"Qty in Un. of Entry": gr_out["Qty in Un. of Entry"].sum(), "Amount in LC": round(gr_out["Amount in LC"].sum(), 2)}
 gr_out = pd.concat([gr_out.astype(object), pd.DataFrame([total], dtype=object)])   # the export ends with a total row
 sm = stock[["material", "on_hand", "unit_cost"]].copy()
+# the Supply page needs some fast-moving parts with no stock (the first five) and with little stock (the next three)
+top = q_m.groupby(level=0).agg(["size", "sum"]).query("size >= 12").sort_values("sum", ascending=False, kind="stable").index
+sm.loc[sm["material"].isin(top[2:7]), "on_hand"] = 0
+sm.loc[sm["material"].isin(top[7:10]), "on_hand"] = 1
 use = q_m.unstack(fill_value=0).reindex(sm["material"]).fillna(0).astype(int).to_numpy()
 smo = pd.DataFrame({"  Material": sm["material"], "Description": [desc.get(m, "Old part (demo)") for m in sm["material"]],
                     "Available Quantity": sm["on_hand"], "Matl Group": "GEN"})
