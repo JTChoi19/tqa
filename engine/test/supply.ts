@@ -121,7 +121,7 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.match(row('OLD').suggested_action, /plan still stocks/);
   assert.deepEqual(d.not_moving, { value: 1530, total: 1740 }); // the stock file shows use for USED only (7 x 30), so LIVE counts too
   assert.deepEqual([row('NEVER').description, row('NEVER').material_group], ['NEVER name', 'General']);
-  assert.deepEqual(d.recent, { parts: 1, units: 3, value: 60 });
+  assert.deepEqual(d.recent, { parts: 1, units: 3, value: 60 }); assert.deepEqual((e.stopList({}) as any).data.map((x: any) => x[0]), ['BACK']);
   const clr = all.rows.data.map(x => row(x[0] as string)).filter(r => r.units_to_decide > 0); // the number to clear on every page
   assert.ok(clr.length); assert.deepEqual([d.free_parts, d.free_units], [clr.length, clr.reduce((n, r) => n + r.units_to_decide, 0)]);
   assert.deepEqual([e.deadParts({ receipt: 'Recent' }).total, e.deadParts({ receipt: 'None' }).total], [1, 1]);
@@ -129,6 +129,19 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.equal(e.countCsv({ count_parts: 1 }).trim().split('\n').length, 2);
   e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'BACK', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
   e.clearSupply(); assert.equal((e.dead({}) as any).receipts, null);
+}
+// the order list: a part with use in the stock file but no sales line is in the list, and a part with one month of use is not
+{
+  const e: any = new Engine(highs); e.loadTables([sales]);
+  const H = ['Material', 'Description', 'Available Quantity', 'Movement Code', 'Current Demand', 'Period 1', 'Period 2', 'Period 3', 'Period 4', 'Period 5', 'Period 6', 'MAP', 'Matl Group'];
+  const st = (m: string, oh: string, p: string[]) => [m, m + ' name', oh, 'A', '0', ...p, '10', 'GEN'];
+  e.loadSupply([T('st.xlsx', 'S', H, st('FITTED', '0', ['30', '30', '30', '30', '30', '30']), st('LOW', '1', ['30', '0', '30', '0', '30', '0']), st('ONCE', '0', ['9', '0', '0', '0', '0', '0']), st('FULL', '99', ['30', '30', '30', '30', '30', '30'])), sup[0], sup[1]]);
+  e.run({ review_period: 0.25 });
+  const v = e.supplyView(), o = Object.fromEntries(v.orders.data.map((r: any) => [r[0], Object.fromEntries(v.orders.columns.map((k: string, i: number) => [k, r[i]]))])) as any;
+  // use of 30 units a month, for the delivery days and one week
+  const need = Math.ceil(30 * (e.lead.usual + 365.25 / 48) / (365.25 / 12));
+  assert.equal(o.FITTED.order_qty, need); assert.equal(o.FITTED.order_cost, need * 10); assert.match(o.FITTED.note, /^Out of stock.*stock file$/);
+  assert.equal(o.ONCE, undefined); assert.equal(o.FULL, undefined); assert.equal(v.order.from_stock_file, Object.values(o).filter((r: any) => /stock file/.test(r.note)).length);
 }
 // a month without sales data: the units received are used, and the average comes back when the receipts are removed
 {
@@ -150,9 +163,11 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   const v = e.supplyView(), all = e.openOrders({ status: 'All' });
   assert.equal(v.late.lines + v.on_time.lines, 12); assert.equal(v.old.lines, 8); assert.equal(all.total, 20);
   assert.equal(e.openOrders({ status: 'Old' }).total, 8); assert.equal(e.openCsv({ status: 'Late' }).trim().split('\n').length, v.late.lines + 1);
-  const c = (k: string) => v.risk.columns.indexOf(k);
-  assert.ok(v.at_risk <= v.fast);
-  for (const r of v.risk.data) assert.ok(r[c('on_hand')] === 0 ? r[c('status')] === 'Out of stock' : r[c('days_left')] < r[c('delivery_days')]);
+  const c = (k: string) => v.orders.columns.indexOf(k), rows = v.orders.data;
+  assert.ok(v.order.parts > 0 && v.order.parts <= v.at_risk && v.at_risk <= v.fast); assert.equal(rows.length, v.order.parts);
+  assert.equal(e.orderCsv().trim().split('\n').length, v.order.parts + 1);
+  for (const r of rows) assert.ok(r[c('order_qty')] > 0 && (r[c('on_hand')] === 0 ? /^Out of stock/.test(r[c('note')]) : r[c('days_left')] < r[c('delivery_days')]));
+  assert.ok(Math.abs(rows.reduce((n: number, r: any) => n + r[c('order_cost')], 0) - v.order.cost) < 1e-6);
   const o: any = new Engine(highs); o.loadSupply([sup[0]]); assert.equal(o.supplyView().late.lines, 0); assert.equal(o.supplyView().at_risk, 0);
 }
 // "now" with a stock file is the real stock, and a part that does not sell gets "Stop stocking"

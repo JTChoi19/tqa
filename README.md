@@ -9,8 +9,9 @@ the parts on the shelf that do not sell, the largest value first. For each part,
 discount or keep, then prints one approval sheet or downloads the decisions. Parts that show use in the stock file, and
 parts that first came in during the last 12 months, are not in the list. A count sheet lists the parts to count first.
 
-**Supply** shows the fast-moving parts that have no stock or can run out, the late deliveries, and the old open orders. The Customer retention
-page follows each vehicle (VIN) on the workshop lines: who comes back for the next PMS, and who is due, late
+The **Order** page has three lists: the fast-moving parts to order now with the quantity and the cost, the late orders to
+follow up, and the parts that came in again but do not move. The first list also has the parts that the stock file shows
+as used without a sales line. The Customer retention page follows each vehicle (VIN) on the workshop lines: who comes back for the next PMS, and who is due, late
 or lost. It shows plates and models, not customer names. With an optional vehicle sales file, it also shows how
 many sold vehicles came for their first service. The Forecast check page compares the forecast with real sales
 (a test on past months, or a forecast saved in the browser after an earlier upload). The Overview prints as a
