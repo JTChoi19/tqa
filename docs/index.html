@@ -640,9 +640,11 @@ const clearCsv=()=>[['material','description','units','value','last_sale_month',
 /* The sheet lists each decided part. The small parts are one line, because the CSV file has them. */
 function approvalSheet(){const on=CLEAR.filter(r=>DECIDED[r.m]),small=on.filter(r=>DECIDED[r.m].small),big=on.filter(r=>!DECIDED[r.m].small),sum=a=>a.reduce((x,r)=>x+(r.value||0),0);
   const tab=(head,rows)=>`<table><thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  const tNowText=esc($('tNow').textContent.replace(/^Now: /,'').replace(/%.*/,'%'));
+  const tShareText=esc($('tShare').textContent);
   return `<h1>Dead stock approval sheet</h1><p>${esc(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}. ${esc($('dataChip').querySelector('span').textContent)}.${SOURCE==='demo'?' <b>Fake demo data.</b>':''}</p>
   ${tab(['Decision','Parts','Units','Value'],ACTIONS.map(a=>[a,on.filter(r=>DECIDED[r.m].a===a)]).filter(x=>x[1].length).map(([a,g])=>`<tr><td><b>${a}</b></td><td class="n">${int(g.length)}</td><td class="n">${int(g.reduce((x,r)=>x+r.units,0))}</td><td class="n">${peso(sum(g))}</td></tr>`))}
-  <p>Stock value that does not move: ${$('tNow').textContent.replace(/^Now: /,'').replace(/%.*/,'%')} now, ${$('tShare').textContent} after this. ${limitText()}.</p>
+  <p>Stock value that does not move: ${tNowText} now, ${tShareText} after this. ${limitText()}.</p>
   <h2>Parts</h2>${tab(['No.','Part number','Name','Units','Value','Decision','Reason to keep','Units counted (SAP)'],big.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.m)}</td><td>${esc(r.name)}</td><td class="n">${int(r.units)}</td><td class="n">${peso(r.value)}</td><td>${DECIDED[r.m].a}</td><td>${esc(DECIDED[r.m].why||'')}</td><td class="n">${clearCount(r)?`${int(clearCount(r).n)} (${int(r.hand)})`:''}</td></tr>`)
     .concat(small.length?[`<tr><td>${big.length+1}</td><td colspan="2">${plural(small.length,'small part')}, each less than ${peso(SMALL)}. See the decisions file.</td><td class="n">${int(small.reduce((x,r)=>x+r.units,0))}</td><td class="n">${peso(sum(small))}</td><td>Scrap</td><td></td><td></td></tr>`]:[]))}
   <div class="sign"><div>Prepared by, date</div><div>Counted by, date</div><div>Approved by, date</div></div>`}
