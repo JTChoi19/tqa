@@ -105,23 +105,29 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   e.loadTables([T('s.csv', '', S, ...rows)]);
   const g = (day: string, mat: string, q: string, mv = '101') => [day, mat, q, 'D' + day + mat, '10', 'P', '1', mv];
   const H = [...ST, 'Matl Group'], st = (m: string, oh: string, c: string) => [m, m + ' name', oh, 'J', '0', c, 'GEN'];
-  e.loadSupply([T('st.xlsx', 'S', H, st('LIVE', '3', '10'), st('OLD', '4', '100'), st('NEVER', '1', '900'), st('FRESH', '5', '20')),
-    T('gr.xlsx', '', GR, g('2024-01-05', 'LIVE', '5'), g('2024-05-05', 'OLD', '6'), g('2025-10-05', 'FRESH', '9'), g('2025-11-05', 'FRESH', '6', '102'), g('2025-12-20', 'LIVE', '5'))]);
+  e.loadSupply([T('st.xlsx', 'S', H, st('LIVE', '3', '10'), st('OLD', '4', '100'), st('NEVER', '1', '900'), st('FRESH', '5', '20'), st('BACK', '5', '20'), ['USED', 'USED name', '7', 'A', '9', '30', 'GEN']),
+    T('gr.xlsx', '', GR, g('2024-01-05', 'LIVE', '5'), g('2024-05-05', 'OLD', '6'), g('2025-10-05', 'FRESH', '9'), g('2025-11-05', 'FRESH', '6', '102'), g('2025-12-20', 'LIVE', '5'),
+      g('2024-03-05', 'BACK', '1'), g('2025-10-05', 'BACK', '9'), g('2025-11-05', 'BACK', '6', '102'))]);
   assert.ok(!(e.run({}) as any).error);
   const d: any = e.dead({}), all = e.deadParts({}), row = (p: string) => { const r = all.rows.data.find(x => x[0] === p)!; return Object.fromEntries(all.rows.columns.map((c, i) => [c, r[i]])) as any; };
   assert.deepEqual(d.receipts, { first: '2024-01', last: '2025-12' });
-  assert.deepEqual(d.by_receipt.map((b: any) => b.parts), [1, 0, 1, 0, 1]); // FRESH (2 months), OLD (19), NEVER
   assert.deepEqual([row('OLD').last_receipt_month, row('OLD').months_since_last_receipt, row('NEVER').last_receipt_month], ['2024-05', 19, '']);
-  assert.deepEqual([row('FRESH').units_received_last_12_months, row('FRESH').unsold_units_received_last_12_months, row('FRESH').value_of_unsold_units_received], [3, 3, 60]);
-  assert.match(row('FRESH').suggested_action, /^Return/); assert.match(row('NEVER').suggested_action, /^Scrap/);
+  assert.deepEqual([row('BACK').units_received_last_12_months, row('BACK').unsold_units_received_last_12_months, row('BACK').value_of_unsold_units_received], [3, 3, 60]);
+  assert.match(row('BACK').suggested_action, /discount$/); assert.match(row('NEVER').suggested_action, /^Scrap/);
+  // a part that first came in during the last 12 months is new, and a part with use in the stock file is not dead
+  assert.equal(row('FRESH').status, 'New'); assert.deepEqual(d.fresh, { parts: 1, value: 100 });
+  assert.ok(!all.rows.data.some(x => x[0] === 'USED'));
+  assert.deepEqual((e.clearList({}) as any).data.map((x: any) => x[0]), ['NEVER', 'OLD', 'BACK']); // the plan still keeps OLD, so the page suggests to keep it
+  assert.match(row('OLD').suggested_action, /plan still stocks/);
+  assert.deepEqual(d.not_moving, { value: 1530, total: 1740 }); // the stock file shows use for USED only (7 x 30), so LIVE counts too
   assert.deepEqual([row('NEVER').description, row('NEVER').material_group], ['NEVER name', 'General']);
   assert.deepEqual(d.recent, { parts: 1, units: 3, value: 60 });
-  const clr = all.rows.data.map(x => row(x[0] as string)).filter(r => r.status !== 'At risk' && r.units_above_maximum > 0); // the number to clear on every page
-  assert.ok(clr.length); assert.deepEqual([d.free_parts, d.free_units], [clr.length, clr.reduce((n, r) => n + r.units_above_maximum, 0)]);
+  const clr = all.rows.data.map(x => row(x[0] as string)).filter(r => r.units_to_decide > 0); // the number to clear on every page
+  assert.ok(clr.length); assert.deepEqual([d.free_parts, d.free_units], [clr.length, clr.reduce((n, r) => n + r.units_to_decide, 0)]);
   assert.deepEqual([e.deadParts({ receipt: 'Recent' }).total, e.deadParts({ receipt: 'None' }).total], [1, 1]);
-  assert.deepEqual(e.countCsv({}).trim().split('\n').slice(1).map(l => l.split(',')[1]), ['NEVER', 'OLD', 'FRESH']);
+  assert.deepEqual(e.countCsv({}).trim().split('\n').slice(1).map(l => l.split(',')[1]), ['NEVER', 'OLD', 'BACK']);
   assert.equal(e.countCsv({ count_parts: 1 }).trim().split('\n').length, 2);
-  e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'FRESH', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
+  e.loadSupply([T('gr2.xlsx', '', GR, g('2026-01-05', 'BACK', '1'))]); e.run({}); assert.equal((e.dead({}) as any).recent.parts, 0); // came in after the sales data
   e.clearSupply(); assert.equal((e.dead({}) as any).receipts, null);
 }
 // a month without sales data: the units received are used, and the average comes back when the receipts are removed
