@@ -1054,7 +1054,7 @@ function supplyMsg(r,demo){const ig=(r.ignored||[]).length?` These files were no
   const what=r.source==='template'?'The stock file is loaded.':demo?'The demo orders, receipts and stock are loaded. They are fake data.':'The files are loaded.';
   loadMsg(what+st+ig+(window.CAPS?'':' Load the sales files to make the plan.'),true)}
 async function supplyDone(r,demo){if(!r)return;if(r.error){loadMsg(esc(r.error));return}
-  renderSupply(r.supply);if(window.CAPS&&r.stock){if(!(await runAll()))return;renderReady(window.CAPS)}else await refreshDead();supplyMsg(r,demo)}
+  renderSupply(r.supply);if(window.CAPS){if(!(await runAll()))return;renderReady(window.CAPS)}else await refreshDead();supplyMsg(r,demo)}
 async function loadSupply(files){if(!files.length||!LIVE)return;
   let held;try{held=await bytes(files)}catch(e){fault(e);return}
   const data=copyOf(held);
@@ -1355,7 +1355,7 @@ async function useSales(files,again){
 const take=e=>{const f=[...e.target.files];e.target.value='';return f};
 $('fileSales').onchange=e=>loadSales(take(e));
 $('fileStock').onchange=e=>loadSupply(take(e));
-$('supClear').onclick=async()=>{const had=!!RUN?.has_stock;if(!(await call('clear_supply')))return;await dropSupply();renderSupply(null);
+$('supClear').onclick=async()=>{const had=!!(RUN?.has_stock||RUN?.lead);if(!(await call('clear_supply')))return;await dropSupply();renderSupply(null);
   if(had&&window.CAPS){await runAll();renderReady(window.CAPS)}else await refreshDead();loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('fileStock').focus()};
 for(const [z,inp] of [['dropSales','fileSales'],['dropStock','fileStock'],['dropVeh','fileVeh']]){const d=$(z);
   d.ondragover=e=>{e.preventDefault();d.classList.add('hot')};d.ondragleave=()=>d.classList.remove('hot');
