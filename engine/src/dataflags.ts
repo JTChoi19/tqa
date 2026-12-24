@@ -55,9 +55,9 @@ export function dataFlags(l: Lines, am: Amounts, M: Monthly, audit: Record<strin
       `So "SRP less discount" is too low on these lines, and can be less than zero. The planner uses SRP × quantity − discount as the sales amount ` +
       `and cost × quantity as the line cost on these lines, so the unit costs, the stock values and the sales totals are correct. Return lines stay as they are.` });
   if (noPrice) flags.push({ key: 'noprice', level: 'info', title: 'Lines with no sales amount', count: noPrice,
-    detail: `${noPrice.toLocaleString('en-US')} lines sold units with a sales amount of zero (for example warranty or free parts). They count as demand. The margin check does not use them.` });
+    detail: `${noPrice.toLocaleString('en-US')} lines sold units with a sales amount of zero (for example warranty or free parts). They count as demand.` });
   if (below) flags.push({ key: 'below', level: 'check', title: 'Lines sold below cost', count: below,
-    detail: `${below.toLocaleString('en-US')} lines have a cost higher than the sales amount. The loss is ₱${Math.round(belowValue).toLocaleString('en-US')}. See the margin check on the Sales mix page.` });
+    detail: `${below.toLocaleString('en-US')} lines have a cost higher than the sales amount. The loss is ₱${Math.round(belowValue).toLocaleString('en-US')}.` });
   // spikes: one month much higher than the normal month of the part
   const T = M.T, spikes: Spike[] = [];
   const cust = new Map<string, Map<string, number>>();

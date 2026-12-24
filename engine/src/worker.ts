@@ -60,22 +60,23 @@ const isStockTemplate = (t?: RawTable) => {
 
 const api: Record<string, (...a: any[]) => any> = {
   async ping() { await ready; return { ok: true }; },
-  async load_upload(files: { name: string; data: ArrayBuffer }[]) {
+  /** Files of any type, in one call. Sales files make a new plan; the other files add to the files that are loaded. */
+  async load_files(files: { name: string; data: ArrayBuffer }[]) {
+    // the stock file template is a CSV with other column names: it has its own reader, which gets a copy of the text
+    const text = new Map(files.filter(f => /\.csv$/i.test(f.name)).map(f => [f.name, new TextDecoder().decode(f.data)]));
     const tables = await readTables(files);
-    progress('Cleaning the sales lines…');
-    return engine!.loadTables(tables);
-  },
-  async load_supply(files: { name: string; data: ArrayBuffer }[]) {
-    const tables = await readTables(files);
-    progress('Checking the orders, receipts and stock…');
-    // the stock file template is a CSV with other column names: it has its own reader
+    progress('Checking the files…');
     const supply = new Set(splitTables(tables).supply.map(t => t.file));
-    const tpl = files.filter(f => /\.csv$/i.test(f.name) && !supply.has(f.name) && isStockTemplate(tables.find(t => t.file === f.name)));
-    if (!tpl.length) return engine!.loadSupply(tables);
-    const r: any = supply.size ? engine!.loadSupply(tables.filter(t => !tpl.some(f => f.name === t.file))) : { source: 'template' };
+    const tpl = [...text.keys()].filter(n => !supply.has(n) && isStockTemplate(tables.find(t => t.file === n)));
+    const rest = tables.filter(t => !tpl.includes(t.file));
+    let r: any = rest.length ? engine!.loadTables(rest) : { source: 'template' };
     if (r.error) return r;
-    const s: any = engine!.loadStock(new TextDecoder().decode(tpl[tpl.length - 1].data));
-    return s.error ? s : { ...r, supply: s.supply, stock: s };
+    if (tpl.length) {
+      const s: any = engine!.loadStock(text.get(tpl[tpl.length - 1])!);
+      if (s.error) return s;
+      r = { ...r, supply: s.supply, stock: s };
+    }
+    return r;
   },
   async load_demo_supply() {
     const names = ['demo_orders.csv', 'demo_receipts.csv', 'demo_stock_month.csv'];
@@ -90,8 +91,6 @@ const api: Record<string, (...a: any[]) => any> = {
     if (!r.error) r.source = 'demo';
     return r;
   },
-  async load_demo_stock() { return engine!.loadStock(await getText('data/demo_stock.csv')); },
-  load_stock(text: string) { return engine!.loadStock(text); },
   run(settings: Record<string, unknown>) { progress('Calculating the stock levels…'); return engine!.run(settings); },
   find(q: string) { return engine!.find(q); },
   part(m: string) { return engine!.part(m); },

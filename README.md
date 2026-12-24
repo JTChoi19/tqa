@@ -13,10 +13,11 @@ to select the stock level. The page has five parts:
 - **Order** (parts team): the fast-moving parts to order now with the quantity and the cost, the late orders to follow
   up, and the parts that came in again but do not move.
 - **Count** (parts team): the count sheet for the parts to count first.
-- **Method** (analysts): how the planner works, the test on past months, the part classes and groups, the full stock
-  plan and the old open orders as files, and the settings.
+- **Method** (analysts): how the planner works, the test of the forecast methods, the part classes and groups, the full stock
+  plan and the old open orders as files, six settings, and the fixed values that the planner uses.
 
-**Files** in the header opens the page to load data. It also has a data check (repeated sheets, missing months, returns,
+**Files** in the header opens the page to load data: one drop area for the four SAP exports, then the page shows the
+result. New sales files replace the old ones; the other files add to them. It also has a data check (repeated sheets, missing months, returns,
 cancelled lines, dates outside the sheet month, sudden spikes, and amounts given per unit). **Find a part** in the header
 opens the sales history and the decision of one part. The page opens on the last used page.
 
@@ -78,7 +79,7 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/stats.ts` | Poisson and negative binomial functions (same as SciPy). |
 | `src/optimization.ts` | Candidate levels, cost model and the MILP (HiGHS solver, `highs` package). |
 | `src/recommend.ts` | Turns the plan into decisions and plain-language reasons. |
-| `src/simulation.ts` | Inventory replay for the test on past months. |
+| `src/simulation.ts` | Inventory replay for the test of the forecast methods. |
 | `src/fleet.ts` | Fleet-customer weight (φ). |
 | `src/classes.ts` | Part classes (ABC-XYZ) for the Method page. |
 | `src/dataflags.ts` | Data check on the uploaded sales lines. |
@@ -92,8 +93,8 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 
 The demo data is invented. The part numbers start with `DEMO-`, every part name ends with "(demo)",
 and the customers, prices and costs are made up. Its results say nothing about TQA. To make it again,
-run `python tools/make_demo.py` (it writes `demo/` and `docs/data/`). `demo_vehicle_sales.csv` is only in `demo/`. The
-file check uses it as a file that the planner does not read.
+run `python tools/make_demo.py` (it writes `demo/` and `docs/data/`). `demo_vehicle_sales.csv` and `demo_stock.csv`
+are only in `demo/`: the checks use them.
 
 Do not add any real PRS export to the repository.
 

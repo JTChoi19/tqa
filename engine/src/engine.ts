@@ -39,18 +39,22 @@ export class Engine {
     // orders, receipts and stock files have part numbers and quantities too: do not count them as sales
     const sp = splitTables(tables);
     if (sp.supply.length && !sp.sales.length) return this.loadSupply(sp.supply);
-    if (this.supplyDemo !== demo) this.clearSupply(); // fake and real files do not mix
-    tables = sp.sales;
+    const unread = (used: string[]) => [...new Set(sp.sales.map(t => t.file))].filter(f => !used.includes(f));
     let d;
-    try { d = buildFromTables(tables); } catch (e: any) { return { error: String(e.message || e) }; }
+    try { d = buildFromTables(sp.sales); } catch (e: any) {
+      if (sp.supply.length) return { ...this.loadSupply(sp.supply, demo), ignored: unread([]) };
+      return { error: String(e.message || e) };
+    }
+    if (this.supplyDemo !== demo) this.clearSupply(); // fake and real files do not mix
+    const files = { sales: d.files, ignored: unread(d.files) };
     const caps = d.capabilities;
     const phi = caps.has_customer ? partPhi(d.lines, d.monthly) : new Float64Array(d.monthly.parts.length);
     this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null };
     if (sp.supply.length || this.supplyFiles.size) {
       const r = this.loadSupply(sp.supply, demo);
-      return { caps, audit: d.audit, source: 'upload', supply: r.supply, stock: r.stock };
+      return { ...files, caps, audit: d.audit, source: 'upload', supply: r.supply, stock: r.stock };
     }
-    return { caps, audit: d.audit, source: 'upload' };
+    return { ...files, caps, audit: d.audit, source: 'upload' };
   }
 
   /** Purchase orders, goods receipts and the stock month file. They stay loaded when new sales files come in. */
