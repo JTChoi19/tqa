@@ -56,6 +56,8 @@ export interface PlanT {
   material: string; description: string | null; group: string | null; group_name: string | null; action: string;
   current_level: number; S: number; mu: number; fill_rate: number; reason: string; OH: number; cost: number;
   unit_cost: number; on_hand?: number; order_qty?: number; dispose_qty: number; writedown: number;
+  /** Requests a month, when the plan counts requests. The ready shares then have this weight, else they have the units a month. */
+  requests?: number;
   months_cover: number; cur_fill: number; cur_OH: number; cur_cost: number; on_shelf: boolean;
 }
 
@@ -67,7 +69,7 @@ const unitRule = (u: number) => `Keep about ${fmtG(Math.ceil(u))} unit${Math.cei
 
 export function build(t: PlanT[], reviewMonths: number, hasStock: boolean) {
   let wS = 0, wNow = 0, wRec = 0;
-  for (const r of t) { const w = Math.max(r.mu, 0); wS += w; wNow += w * r.cur_fill; wRec += w * r.fill_rate; }
+  for (const r of t) { const w = Math.max(r.requests ?? r.mu, 0); wS += w; wNow += w * r.cur_fill; wRec += w * r.fill_rate; }
   const sum = (f: (r: PlanT) => number, rows = t) => rows.reduce((s, r) => { const v = f(r); return Number.isNaN(v) ? s : s + v; }, 0);
   const head = {
     lines_now: t.filter(r => r.on_shelf).length, lines_rec: t.filter(r => r.S > 0).length,
