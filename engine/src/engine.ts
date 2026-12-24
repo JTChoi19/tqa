@@ -14,7 +14,7 @@ import { joinSupply, partFacts, leadTimes, plannerStock, readSupply, receivedIn,
 import { oldStock } from './oldstock';
 import { RULE_MIN_DATA, ruleLevel, usualOrders, type RuleEffect } from './stockrule';
 import { openList, OPEN_COLS, ORDER_COLS, orderRows, supplyPage, supplySummary, type OpenFilter } from './supplypage';
-import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
+import { cmpStr, csvCell, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
 const or0 = (v: number) => (Number.isNaN(v) ? 0 : v);
@@ -313,13 +313,8 @@ export class Engine {
     if (this.st.hasOnHand) cols.push(['on_hand', 'on_hand']);
     if (this.st.hasStock) cols.push(['units_below_new_maximum', 'order_qty']);
     cols.push(['dispose_qty', 'dispose_qty']);
-    const cell = (v: unknown) => {
-      if (v == null || (typeof v === 'number' && Number.isNaN(v))) return '';
-      const s = String(v);
-      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
     const lines = [['material', ...cols.map(c => c[0])].join(',')];
-    for (const r of t) lines.push([cell(r.material), ...cols.map(([, k]) => cell(r[k]))].join(','));
+    for (const r of t) lines.push([csvCell(r.material), ...cols.map(([, k]) => csvCell(r[k]))].join(','));
     return lines.join('\n') + '\n';
   }
 
@@ -458,12 +453,7 @@ export class Engine {
 }
 
 function toCsv(head: string[], rows: unknown[][]): string {
-  const cell = (v: unknown) => {
-    if (v == null || (typeof v === 'number' && Number.isNaN(v))) return '';
-    if (typeof v === 'number') return String(Math.round(v * 100) / 100);
-    const s = String(v);
-    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
+  const cell = (v: unknown) => csvCell(typeof v === 'number' ? Math.round(v * 100) / 100 : v);
   return [head.join(','), ...rows.map(r => r.map(cell).join(','))].join('\n') + '\n';
 }
 

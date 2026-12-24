@@ -126,6 +126,16 @@ export function rng(seed: number) {
   };
 }
 
+/** Text that Excel would run as a formula (it starts with =, +, - or @) gets an apostrophe in front, so Excel shows it as text.
+ *  Part numbers and names come from the loaded files. docs/index.html has the same rule for the lists that the page makes. */
+export const noFormula = (s: string) => (/^\s*[=+\-@]|^[\t\r\n]/.test(s) ? "'" + s : s);
+/** One value -> one cell of a CSV file. */
+export function csvCell(v: unknown): string {
+  if (v == null || (typeof v === 'number' && Number.isNaN(v))) return '';
+  const s = typeof v === 'string' ? noFormula(v) : String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 /** CSV text -> rows of cells; "" -> null (pandas keep_default_na=False, na_values=[""]).
  *  With header=None pandas takes the width from the first line and skips longer lines. */
 export function parseCsv(text: string, skipLonger = true): (string | null)[][] {

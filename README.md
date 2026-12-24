@@ -66,6 +66,7 @@ npm install
 npm run build        # writes docs/engine.js and copies vendor/highs.wasm
 npm run typecheck
 npm run supplycheck  # checks the orders, receipts and stock file reader on the demo files
+npm run safetycheck  # checks damaged Excel files, and formulas in the CSV files
 npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # prints the dead stock summary
 ```
 
