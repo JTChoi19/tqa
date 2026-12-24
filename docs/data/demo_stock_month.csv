@@ -1,0 +1,191 @@
+  Material,Description,Available Quantity,Matl Group,Movement Code,Current Demand, Period 1, Period 2, Period 3, Period 4, Period 5, Period 6,  Average,        MAP,Available Amount
+DEMO-0001,Air filter B (demo),43,GEN,A,0,13,21,12,21,18,20,17.5,1860.98,80022.14
+DEMO-0002,Cabin filter C (demo),85,GEN,A,0,21,10,14,12,15,9,13.5,145.11,12334.35
+DEMO-0003,Brake pad set D (demo),37,GEN,B,0,4,11,7,12,11,12,9.5,988.2,36563.4
+DEMO-0004,Brake disc E (demo),109,GEN,A,0,16,13,16,12,19,13,14.83,875.68,95449.12
+DEMO-0005,Spark plug F (demo),240,GEN,A,0,30,36,43,31,41,30,35.17,2965.64,711753.6
+DEMO-0006,Wiper blade G (demo),37,GEN,B,0,10,6,8,7,13,9,8.83,411.4,15221.8
+DEMO-0007,Drive belt H (demo),31,GEN,A,0,37,37,35,48,33,39,38.17,3744.81,116089.11
+DEMO-0008,Coolant 1L I (demo),99,GEN,A,0,14,7,11,12,21,14,13.17,216.2,21403.8
+DEMO-0009,Engine oil 4L J (demo),27,GEN,A,0,58,40,82,78,77,76,68.5,289.35,7812.45
+DEMO-0010,Gasket K (demo),159,GEN,A,0,24,30,43,36,23,24,30.0,584.12,92875.08
+DEMO-0011,Clip L (demo),24,GEN,A,0,15,17,13,17,16,15,15.5,1732.14,41571.36
+DEMO-0012,Bolt M (demo),82,GEN,A,0,16,9,14,17,19,15,15.0,4087.39,335165.98
+DEMO-0013,Bulb N (demo),38,GEN,A,0,23,37,32,18,31,28,28.17,181.28,6888.64
+DEMO-0014,Fuse O (demo),13,GEN,A,0,43,38,36,30,30,29,34.33,1127.55,14658.15
+DEMO-0015,Shock absorber P (demo),238,GEN,A,0,31,28,31,28,26,39,30.5,1308.81,311496.78
+DEMO-0016,Bushing Q (demo),25,GEN,A,0,34,39,26,34,23,20,29.33,2726.76,68169.0
+DEMO-0017,Water pump R (demo),55,GEN,A,0,13,17,28,27,18,31,22.33,2343.68,128902.4
+DEMO-0018,Radiator hose S (demo),47,GEN,A,0,20,21,27,31,25,22,24.33,612.65,28794.55
+DEMO-0019,Clutch disc T (demo),21,GEN,C,0,0,0,0,0,14,6,3.33,446.26,9371.46
+DEMO-0020,Mirror glass U (demo),35,GEN,A,0,28,23,31,20,30,31,27.17,3110.02,108850.7
+DEMO-0021,Door handle V (demo),51,GEN,A,0,25,35,24,22,37,24,27.83,423.53,21600.03
+DEMO-0022,Bumper cover W (demo),113,GEN,A,0,8,15,8,21,22,12,14.33,393.81,44500.53
+DEMO-0023,Headlamp unit X (demo),22,GEN,A,0,40,39,35,39,30,43,37.67,1160.43,25529.46
+DEMO-0024,Sensor Y (demo),10,GEN,A,0,24,38,32,22,32,29,29.5,277.45,2774.5
+DEMO-0025,Relay Z (demo),57,GEN,A,0,36,28,37,37,30,29,32.83,698.95,39840.15
+DEMO-0026,Battery A (demo),126,GEN,A,0,16,18,16,25,16,18,18.17,2082.14,262349.64
+DEMO-0027,Timing belt B (demo),13,GEN,A,0,31,27,32,25,28,30,28.83,1369.99,17809.87
+DEMO-0028,Fuel filter C (demo),65,GEN,A,0,27,37,38,32,33,33,33.33,1270.48,82581.2
+DEMO-0029,Wheel bearing D (demo),179,GEN,A,0,35,22,26,27,34,28,28.67,955.81,171089.99
+DEMO-0030,Oil filter E (demo),224,GEN,A,0,70,63,103,90,95,82,83.83,1303.08,291889.92
+DEMO-0031,Air filter F (demo),47,GEN,A,0,13,4,4,8,11,50,15.0,651.51,30620.97
+DEMO-0032,Cabin filter G (demo),42,GEN,B,0,6,6,1,8,15,2,6.33,957.85,40229.7
+DEMO-0033,Brake pad set H (demo),102,GEN,A,0,35,6,4,2,12,7,11.0,266.51,27184.02
+DEMO-0034,Brake disc I (demo),52,GEN,C,0,9,1,5,1,1,10,4.5,1002.79,52145.08
+DEMO-0035,Spark plug J (demo),4,GEN,B,0,4,4,4,8,7,3,5.0,59.2,236.8
+DEMO-0036,Wiper blade K (demo),58,GEN,B,0,3,12,10,11,1,9,7.67,121.09,7023.22
+DEMO-0037,Drive belt L (demo),51,GEN,A,0,42,17,35,25,7,25,25.17,5757.67,293641.17
+DEMO-0038,Coolant 1L M (demo),55,GEN,B,0,0,0,0,0,34,1,5.83,581.5,31982.5
+DEMO-0039,Engine oil 4L N (demo),15,GEN,A,0,5,10,24,46,7,6,16.33,112.49,1687.35
+DEMO-0040,Gasket O (demo),38,GEN,C,0,8,2,1,5,6,5,4.5,1778.54,67584.52
+DEMO-0041,Clip P (demo),8,GEN,A,0,2,13,2,4,29,26,12.67,1080.34,8642.72
+DEMO-0042,Bolt Q (demo),58,GEN,A,0,12,2,2,19,7,48,15.0,271.46,15744.68
+DEMO-0043,Bulb R (demo),98,GEN,A,0,19,1,4,19,2,57,17.0,303.62,29754.76
+DEMO-0044,Fuse S (demo),43,GEN,A,0,19,13,19,48,4,1,17.33,4380.34,188354.62
+DEMO-0045,Shock absorber T (demo),94,GEN,A,0,38,28,8,1,7,17,16.5,171.52,16122.88
+DEMO-0046,Old part (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,879.23,879.23
+DEMO-0047,Water pump V (demo),3,GEN,D,0,0,2,0,2,0,2,1.0,706.26,2118.78
+DEMO-0048,Radiator hose W (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,418.02,418.02
+DEMO-0049,Clutch disc X (demo),1,GEN,D,0,1,0,0,2,2,1,1.0,357.62,357.62
+DEMO-0050,Mirror glass Y (demo),1,GEN,D,0,0,2,0,0,2,1,0.83,3476.34,3476.34
+DEMO-0051,Door handle Z (demo),0,GEN,D,0,0,1,1,2,2,1,1.17,226.91,0.0
+DEMO-0052,Bumper cover A (demo),1,GEN,D,0,0,2,1,0,0,0,0.5,496.79,496.79
+DEMO-0053,Headlamp unit B (demo),2,GEN,E,0,0,0,0,1,0,0,0.17,992.5,1985.0
+DEMO-0054,Sensor C (demo),1,GEN,D,0,2,2,1,2,1,0,1.33,2300.24,2300.24
+DEMO-0055,Relay D (demo),1,GEN,D,0,1,0,0,2,0,0,0.5,321.1,321.1
+DEMO-0056,Battery E (demo),2,GEN,D,0,0,0,0,2,0,2,0.67,765.75,1531.5
+DEMO-0057,Timing belt F (demo),1,GEN,D,0,0,6,0,2,0,0,1.33,1822.94,1822.94
+DEMO-0058,Fuel filter G (demo),6,GEN,D,0,2,1,1,0,1,0,0.83,534.71,3208.26
+DEMO-0059,Wheel bearing H (demo),1,GEN,D,0,2,0,0,2,0,2,1.0,855.68,855.68
+DEMO-0060,Oil filter I (demo),0,GEN,J,0,0,0,0,0,0,0,0.0,456.48,0.0
+DEMO-0061,Air filter J (demo),3,GEN,E,0,0,2,0,0,0,0,0.33,434.16,1302.48
+DEMO-0062,Cabin filter K (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,944.93,944.93
+DEMO-0063,Brake pad set L (demo),4,GEN,D,0,1,0,1,0,1,2,0.83,95.18,380.72
+DEMO-0064,Brake disc M (demo),1,GEN,D,0,0,0,1,0,0,2,0.5,555.69,555.69
+DEMO-0065,Spark plug N (demo),4,GEN,D,0,0,0,0,2,1,2,0.83,7605.59,30422.36
+DEMO-0066,Wiper blade O (demo),1,GEN,D,0,2,0,0,2,2,1,1.17,669.67,669.67
+DEMO-0067,Drive belt P (demo),1,GEN,D,0,0,1,0,1,1,0,0.5,5922.66,5922.66
+DEMO-0068,Coolant 1L Q (demo),4,GEN,C,0,4,0,4,3,0,2,2.17,621.74,2486.96
+DEMO-0069,Engine oil 4L R (demo),2,GEN,D,0,2,0,2,1,1,0,1.0,104.8,209.6
+DEMO-0070,Gasket S (demo),2,GEN,J,0,0,0,0,0,0,0,0.0,221.93,443.86
+DEMO-0071,Clip T (demo),3,GEN,J,0,0,0,0,0,0,0,0.0,704.63,2113.89
+DEMO-0072,Bolt U (demo),2,GEN,E,0,0,2,0,0,0,0,0.33,114.33,228.66
+DEMO-0073,Bulb V (demo),2,GEN,D,0,0,0,0,0,1,2,0.5,887.9,1775.8
+DEMO-0074,Fuse W (demo),1,GEN,E,0,0,0,2,0,0,0,0.33,899.4,899.4
+DEMO-0075,Shock absorber X (demo),0,GEN,J,0,0,0,0,0,0,0,0.0,627.2,0.0
+DEMO-0076,Bushing Y (demo),2,GEN,J,0,0,0,0,0,0,0,0.0,3040.53,6081.06
+DEMO-0077,Water pump Z (demo),4,GEN,D,0,0,0,2,2,0,1,0.83,949.11,3796.44
+DEMO-0078,Radiator hose A (demo),0,GEN,E,0,0,0,0,0,0,1,0.17,422.21,0.0
+DEMO-0079,Clutch disc B (demo),1,GEN,D,0,0,2,0,0,0,2,0.67,944.94,944.94
+DEMO-0080,Mirror glass C (demo),3,GEN,E,0,0,0,0,0,0,1,0.17,677.1,2031.3
+DEMO-0081,Door handle D (demo),0,GEN,D,0,1,0,0,0,2,2,0.83,355.75,0.0
+DEMO-0082,Bumper cover E (demo),4,GEN,D,0,0,2,1,0,0,1,0.67,244.84,979.36
+DEMO-0083,Headlamp unit F (demo),1,GEN,E,0,0,0,0,2,0,0,0.33,1130.74,1130.74
+DEMO-0084,Sensor G (demo),2,GEN,D,0,2,0,0,0,0,2,0.67,2547.71,5095.42
+DEMO-0085,Relay H (demo),1,GEN,D,0,1,0,0,2,0,0,0.5,1193.96,1193.96
+DEMO-0086,Battery I (demo),1,GEN,D,0,0,0,0,0,1,2,0.5,236.36,236.36
+DEMO-0087,Timing belt J (demo),1,GEN,D,0,0,1,2,2,1,2,1.33,955.6,955.6
+DEMO-0088,Fuel filter K (demo),1,GEN,E,0,0,0,2,0,0,0,0.33,550.52,550.52
+DEMO-0089,Wheel bearing L (demo),3,GEN,D,0,3,2,1,0,4,1,1.83,191.97,575.91
+DEMO-0090,Oil filter M (demo),4,GEN,D,0,1,1,0,1,2,0,0.83,157.57,630.28
+DEMO-0091,Air filter N (demo),4,GEN,D,0,0,1,2,0,0,2,0.83,1729.52,6918.08
+DEMO-0092,Cabin filter O (demo),1,GEN,D,0,2,0,1,0,0,1,0.67,1782.64,1782.64
+DEMO-0093,Brake pad set P (demo),6,GEN,D,0,2,0,2,0,1,0,0.83,481.43,2888.58
+DEMO-0094,Brake disc Q (demo),3,GEN,D,0,0,2,1,0,0,0,0.5,278.91,836.73
+DEMO-0095,Spark plug R (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,294.4,294.4
+DEMO-0096,Wiper blade S (demo),4,GEN,E,0,2,0,0,0,0,0,0.33,307.97,1231.88
+DEMO-0097,Drive belt T (demo),3,GEN,D,0,1,1,0,0,0,2,0.67,716.1,2148.3
+DEMO-0098,Coolant 1L U (demo),4,GEN,D,0,0,2,0,0,0,2,0.67,560.75,2243.0
+DEMO-0099,Engine oil 4L V (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,1642.47,1642.47
+DEMO-0100,Gasket W (demo),0,GEN,E,0,0,0,0,0,2,0,0.33,191.95,0.0
+DEMO-0101,Clip X (demo),4,GEN,D,0,0,1,0,0,2,0,0.5,1091.51,4366.04
+DEMO-0102,Bolt Y (demo),2,GEN,D,0,0,1,1,0,2,2,1.0,3068.34,6136.68
+DEMO-0103,Bulb Z (demo),3,GEN,D,0,1,0,0,1,1,1,0.67,236.1,708.3
+DEMO-0104,Fuse A (demo),1,GEN,E,0,0,0,0,1,0,0,0.17,215.9,215.9
+DEMO-0105,Shock absorber B (demo),3,GEN,E,0,0,0,0,0,2,0,0.33,507.91,1523.73
+DEMO-0106,Bushing C (demo),5,GEN,D,0,0,0,0,0,0,3,0.5,344.77,1723.85
+DEMO-0107,Old part (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,691.56,691.56
+DEMO-0108,Radiator hose E (demo),16,GEN,C,0,0,1,0,1,11,4,2.83,8328.99,133263.84
+DEMO-0109,Clutch disc F (demo),14,GEN,D,0,0,0,0,1,0,2,0.5,3663.17,51284.38
+DEMO-0110,Mirror glass G (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,446.51,446.51
+DEMO-0111,Door handle H (demo),21,GEN,D,0,0,0,4,0,0,2,1.0,144.37,3031.77
+DEMO-0112,Bumper cover I (demo),1,GEN,C,0,2,0,0,0,10,15,4.5,228.5,228.5
+DEMO-0113,Headlamp unit J (demo),1,GEN,D,0,5,0,1,0,0,0,1.0,2103.94,2103.94
+DEMO-0114,Sensor K (demo),5,GEN,E,0,0,0,0,0,0,2,0.33,366.0,1830.0
+DEMO-0115,Relay L (demo),2,GEN,D,0,0,0,5,0,4,0,1.5,56.29,112.58
+DEMO-0116,Battery M (demo),1,GEN,D,0,0,0,2,0,2,2,1.0,359.99,359.99
+DEMO-0117,Timing belt N (demo),11,GEN,C,0,0,3,0,0,0,18,3.5,350.16,3851.76
+DEMO-0118,Fuel filter O (demo),7,GEN,D,0,3,0,0,0,0,1,0.67,276.92,1938.44
+DEMO-0119,Wheel bearing P (demo),3,GEN,D,0,3,2,0,6,0,0,1.83,1211.15,3633.45
+DEMO-0120,Oil filter Q (demo),2,GEN,C,0,7,6,4,2,0,3,3.67,1395.59,2791.18
+DEMO-0121,Air filter R (demo),7,GEN,B,0,2,4,11,0,5,13,5.83,1683.89,11787.23
+DEMO-0122,Cabin filter S (demo),12,GEN,C,0,3,6,2,0,0,3,2.33,2519.35,30232.2
+DEMO-0123,Brake pad set T (demo),4,GEN,C,0,2,0,0,0,11,7,3.33,148.4,593.6
+DEMO-0124,Brake disc U (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,631.24,631.24
+DEMO-0125,Spark plug V (demo),10,GEN,C,0,2,0,2,7,4,0,2.5,546.03,5460.3
+DEMO-0126,Wiper blade W (demo),2,GEN,D,0,0,0,0,3,0,0,0.5,855.09,1710.18
+DEMO-0127,Drive belt X (demo),1,GEN,C,0,12,1,11,3,0,1,4.67,405.77,405.77
+DEMO-0128,Coolant 1L Y (demo),2,GEN,D,0,0,0,8,0,0,0,1.33,2363.65,4727.3
+DEMO-0129,Engine oil 4L Z (demo),0,GEN,E,0,0,2,0,0,0,0,0.33,1162.52,0.0
+DEMO-0130,Gasket A (demo),7,GEN,C,0,10,13,0,0,0,1,4.0,243.07,1701.49
+DEMO-0131,Clip B (demo),9,GEN,D,0,0,2,0,3,0,0,0.83,328.54,2956.86
+DEMO-0132,Bolt C (demo),14,GEN,C,0,6,0,3,3,0,13,4.17,420.12,5881.68
+DEMO-0133,Bulb D (demo),2,GEN,D,0,0,0,0,0,5,0,0.83,122.97,245.94
+DEMO-0134,Fuse E (demo),20,GEN,D,0,3,5,0,1,0,0,1.5,1020.85,20417.0
+DEMO-0135,Shock absorber F (demo),4,GEN,C,0,0,0,11,4,0,1,2.67,1528.07,6112.28
+DEMO-0136,Bushing G (demo),0,GEN,E,0,0,0,0,0,0,1,0.17,947.22,0.0
+DEMO-0137,Water pump H (demo),0,GEN,J,0,0,0,0,0,0,0,0.0,2927.06,0.0
+DEMO-0138,Old part (demo),4,GEN,J,0,0,0,0,0,0,0,0.0,1074.93,4299.72
+DEMO-0139,Clutch disc J (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,716.12,716.12
+DEMO-0140,Mirror glass K (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,1339.22,1339.22
+DEMO-0141,Door handle L (demo),4,GEN,J,0,0,0,0,0,0,0,0.0,127.82,511.28
+DEMO-0142,Bumper cover M (demo),0,GEN,E,0,0,0,0,0,0,2,0.33,619.01,0.0
+DEMO-0143,Headlamp unit N (demo),0,GEN,D,0,0,0,0,3,0,0,0.5,1274.74,0.0
+DEMO-0144,Sensor O (demo),6,GEN,D,0,0,0,0,0,0,3,0.5,79.84,479.04
+DEMO-0145,Relay P (demo),0,GEN,J,0,0,0,0,0,0,0,0.0,2095.7,0.0
+DEMO-0146,Battery Q (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,506.09,506.09
+DEMO-0147,Timing belt R (demo),5,GEN,J,0,0,0,0,0,0,0,0.0,1132.8,5664.0
+DEMO-0148,Fuel filter S (demo),0,GEN,J,0,0,0,0,0,0,0,0.0,412.28,0.0
+DEMO-0149,Wheel bearing T (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,527.85,527.85
+DEMO-0150,Oil filter U (demo),4,GEN,J,0,0,0,0,0,0,0,0.0,202.34,809.36
+DEMO-0151,Air filter V (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,1620.6,1620.6
+DEMO-0152,Cabin filter W (demo),0,GEN,J,0,0,0,0,0,0,0,0.0,452.97,0.0
+DEMO-0153,Brake pad set X (demo),6,GEN,J,0,0,0,0,0,0,0,0.0,1522.61,9135.66
+DEMO-0154,Brake disc Y (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,234.44,234.44
+DEMO-0155,Spark plug Z (demo),0,GEN,J,0,0,0,0,0,0,0,0.0,962.41,0.0
+DEMO-0156,Wiper blade A (demo),4,GEN,J,0,0,0,0,0,0,0,0.0,526.7,2106.8
+DEMO-0157,Drive belt B (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,302.78,302.78
+DEMO-0158,Coolant 1L C (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,1619.1,1619.1
+DEMO-0159,Engine oil 4L D (demo),5,GEN,J,0,0,0,0,0,0,0,0.0,1080.12,5400.6
+DEMO-0160,Gasket E (demo),1,GEN,J,0,0,0,0,0,0,0,0.0,135.35,135.35
+DEMO-0161,Clip F (demo),9,GEN,J,0,0,0,0,0,0,0,0.0,898.95,8090.55
+DEMO-0162,Bolt G (demo),14,GEN,J,0,0,0,0,0,0,0,0.0,997.66,13967.24
+DEMO-0163,Bulb H (demo),2,GEN,J,0,0,0,0,0,0,0,0.0,234.11,468.22
+DEMO-0164,Fuse I (demo),17,GEN,J,0,0,0,0,0,0,0,0.0,72.47,1231.99
+DEMO-0165,Shock absorber J (demo),12,GEN,J,0,0,0,0,0,0,0,0.0,2593.85,31126.2
+DEMO-0166,Bushing K (demo),22,GEN,J,0,0,0,0,0,0,0,0.0,2120.45,46649.9
+DEMO-0167,Water pump L (demo),12,GEN,J,0,0,0,0,0,0,0,0.0,6637.01,79644.12
+DEMO-0168,Radiator hose M (demo),11,GEN,J,0,0,0,0,0,0,0,0.0,1100.08,12100.88
+DEMO-0169,Clutch disc N (demo),5,GEN,J,0,0,0,0,0,0,0,0.0,239.0,1195.0
+DEMO-0170,Mirror glass O (demo),15,GEN,J,0,0,0,0,0,0,0,0.0,585.21,8778.15
+DEMO-0171,Door handle P (demo),22,GEN,J,0,0,0,0,0,0,0,0.0,887.56,19526.32
+DEMO-0172,Bumper cover Q (demo),11,GEN,J,0,0,0,0,0,0,0,0.0,117.29,1290.19
+DEMO-0173,Headlamp unit R (demo),21,GEN,J,0,0,0,0,0,0,0,0.0,1057.91,22216.11
+DEMO-0174,Sensor S (demo),12,GEN,J,0,0,0,0,0,0,0,0.0,2373.37,28480.44
+DEMO-0175,Relay T (demo),4,GEN,J,0,0,0,0,0,0,0,0.0,3796.02,15184.08
+DEMO-0176,Battery U (demo),16,GEN,J,0,0,0,0,0,0,0,0.0,3156.03,50496.48
+DEMO-0177,Timing belt V (demo),18,GEN,J,0,0,0,0,0,0,0,0.0,226.2,4071.6
+DEMO-0178,Fuel filter W (demo),8,GEN,J,0,0,0,0,0,0,0,0.0,523.59,4188.72
+DEMO-0179,Wheel bearing X (demo),20,GEN,J,0,0,0,0,0,0,0,0.0,663.9,13278.0
+DEMO-0180,Oil filter Y (demo),21,GEN,J,0,0,0,0,0,0,0,0.0,4084.58,85776.18
+DEMO-0181,Air filter Z (demo),3,GEN,J,0,0,0,0,0,0,0,0.0,1163.63,3490.89
+DEMO-0182,Cabin filter A (demo),8,GEN,J,0,0,0,0,0,0,0,0.0,369.95,2959.6
+DEMO-0183,Old part (demo),6,GEN,J,0,0,0,0,0,0,0,0.0,34.76,208.56
+DEMO-0184,Old part (demo),9,GEN,J,0,0,0,0,0,0,0,0.0,3406.91,30662.19
+DEMO-0185,Old part (demo),19,GEN,J,0,0,0,0,0,0,0,0.0,277.95,5281.05
+DEMO-0186,Old part (demo),6,GEN,J,0,0,0,0,0,0,0,0.0,2781.13,16686.78
+DEMO-0187,Old part (demo),19,GEN,J,0,0,0,0,0,0,0,0.0,941.99,17897.81
+DEMO-0188,Old part (demo),16,GEN,J,0,0,0,0,0,0,0,0.0,933.0,14928.0
+DEMO-0189,Old part (demo),3,GEN,J,0,0,0,0,0,0,0,0.0,1560.2,4680.6
+DEMO-0190,Old part (demo),19,GEN,J,0,0,0,0,0,0,0,0.0,316.44,6012.36

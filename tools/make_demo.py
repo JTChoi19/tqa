@@ -220,9 +220,73 @@ extra["on_order"], extra["lead_time"], extra["critical"], extra["pack_size"] = 0
 stock = pd.concat([stock, extra], ignore_index=True)
 stock[["material", "on_hand", "on_order", "lead_time", "critical", "pack_size", "salvage_value", "unit_cost"]] \
     .to_csv(OUT / "demo_stock.csv", index=False)
+
+# Purchase orders, goods receipts and the stock month file, with the column names of the SAP exports (added for the
+# supply upload). A sixth random stream keeps the files above unchanged. Units come from the demo sales of each month.
+rng6 = np.random.default_rng(23)
+last_day = MONTHS[-1].end_time.normalize()
+q_m = sales[(sales["Order Quantity"] > 0) & (sales["Cancelled Billing Indicator"] == "")].copy()
+q_m["per"] = pd.PeriodIndex(q_m["Invoice Creation Date"].str[:7], freq="M")
+q_m = q_m.groupby(["Material", "per"])["Order Quantity"].sum()
+desc = sales.drop_duplicates("Material").set_index("Material")["Material Description"]
+cost_of = stock.set_index("material")["unit_cost"]
+VENDORS = [("9000000001", "DEMO PARTS SUPPLIER"), ("9000000002", "DEMO LOCAL WAREHOUSE")]
+po_rows, gr_rows = [], []
+
+
+def order(mat, units, day, wait, kind="ZD1", vendor=0, cancelled=False):
+    """One order line, and its receipt when wait is not None and the receipt is before the end of the data."""
+    po = f"DEMOPO{len(po_rows) + 1:05d}"
+    got = None if wait is None or cancelled else day + pd.Timedelta(days=int(wait))
+    if got is not None and got > last_day:
+        got = None
+    c = float(cost_of[mat])
+    po_rows.append({"Vendor/supplying plant": " ".join(VENDORS[vendor]), "Document Date": day.date().isoformat(),
+                    "Purchasing Document": po, "Material": mat, "Short Text": desc.get(mat, "Old part (demo)"),
+                    "Order Quantity": units, "Net price": round(c, 2), "Deletion Indicator": "L" if cancelled else "",
+                    "Price Unit": 1, "Still to be delivered (qty)": units if got is None and not cancelled else 0,
+                    "Purchasing Doc. Type": kind})
+    if got is not None:
+        gr_rows.append({"Movement Type Text": "GR goods receipt", "Posting Date": got.date().isoformat(), "Material": mat,
+                        "Material Description": desc.get(mat, "Old part (demo)"), "Qty in Un. of Entry": units,
+                        "Material Document": f"DEMOGR{len(gr_rows) + 1:05d}", "Amount in LC": round(units * c, 2),
+                        "Purchase Order": po, "Supplier": VENDORS[vendor][0], "Movement Type": 101})
+
+
+for (mat, per), units in q_m.items():
+    if mat not in cost_of.index:
+        continue
+    slow = int(mat[-4:]) % 17 == 0                            # these parts always come late
+    k = 1 if units < 8 else int(rng6.integers(2, 5))
+    for part_units in np.diff(np.linspace(0, int(units), k + 1).astype(int)):
+        day = per.start_time.normalize() + pd.Timedelta(days=int(rng6.integers(0, 28)))
+        wait = rng6.integers(20, 50) if slow else rng6.choice([0, 1, 1, 1, 2, 3, 6, 15], p=[.1, .2, .2, .2, .12, .1, .05, .03])
+        order(mat, int(part_units), day, wait, "ZD2" if slow else "ZD1", int(int(mat[-4:]) % 10 == 0), rng6.random() < 0.03)
+for mat in sorted(cost_of.index)[:8]:                         # old order lines that never came
+    order(mat, int(rng6.integers(2, 9)), MONTHS[int(rng6.integers(2, 12))].start_time.normalize(), None)
+po_out = pd.DataFrame(po_rows).sort_values(["Document Date", "Purchasing Document"], kind="stable")
+gr_out = pd.DataFrame(gr_rows).sort_values(["Posting Date", "Material Document"], kind="stable")
+total = {"Qty in Un. of Entry": gr_out["Qty in Un. of Entry"].sum(), "Amount in LC": round(gr_out["Amount in LC"].sum(), 2)}
+gr_out = pd.concat([gr_out.astype(object), pd.DataFrame([total], dtype=object)])   # the export ends with a total row
+sm = stock[["material", "on_hand", "unit_cost"]].copy()
+use = q_m.unstack(fill_value=0).reindex(sm["material"]).fillna(0).astype(int).to_numpy()
+smo = pd.DataFrame({"  Material": sm["material"], "Description": [desc.get(m, "Old part (demo)") for m in sm["material"]],
+                    "Available Quantity": sm["on_hand"], "Matl Group": "GEN"})
+avg = use[:, -6:].mean(axis=1)
+smo["Movement Code"] = np.select([avg >= 10, avg >= 5, avg >= 2, avg >= 0.5, avg > 0], list("ABCDE"), "J")
+smo["Current Demand"] = 0
+for k in range(6):
+    smo[f" Period {k + 1}"] = use[:, -1 - k]
+smo["  Average"] = avg.round(2)
+smo["        MAP"] = sm["unit_cost"]
+smo["Available Amount"] = (sm["on_hand"] * sm["unit_cost"]).round(2)
+po_out.to_csv(OUT / "demo_orders.csv", index=False)
+gr_out.to_csv(OUT / "demo_receipts.csv", index=False)
+smo.to_csv(OUT / "demo_stock_month.csv", index=False)
 # the browser version (docs/) loads its own copy
 WEB = OUT.parent / "docs" / "data"
 if WEB.exists():
-    for f in ["demo_sales.csv", "demo_stock.csv", "demo_vehicle_sales.csv"]:
+    for f in ["demo_sales.csv", "demo_stock.csv", "demo_vehicle_sales.csv", "demo_orders.csv", "demo_receipts.csv",
+              "demo_stock_month.csv"]:
         (WEB / f).write_bytes((OUT / f).read_bytes())
 print(len(sales), "sales lines,", len(stock), "parts")

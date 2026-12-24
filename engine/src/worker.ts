@@ -67,6 +67,18 @@ const api: Record<string, (...a: any[]) => any> = {
     progress('Cleaning the sales lines…');
     return engine!.loadTables(tables);
   },
+  async load_supply(files: { name: string; data: ArrayBuffer }[]) {
+    const tables = await readTables(files);
+    progress('Checking the orders, receipts and stock…');
+    return engine!.loadSupply(tables);
+  },
+  async load_demo_supply() {
+    const names = ['demo_orders.csv', 'demo_receipts.csv', 'demo_stock_month.csv'];
+    const r: any = engine!.loadSupply(await Promise.all(names.map(async n => ({ file: n, sheet: '', rows: parseCsv(await getText('data/' + n)) }))));
+    if (!r.error) r.source = 'demo';
+    return r;
+  },
+  clear_supply() { return engine!.clearSupply(); },
   async load_vehicles(files: { name: string; data: ArrayBuffer }[]) { return engine!.loadVehicles(await readTables(files)); },
   async load_demo_vehicles() {
     return engine!.loadVehicles([{ file: 'demo_vehicle_sales.csv', sheet: '', rows: parseCsv(await getText('data/demo_vehicle_sales.csv')) }], true);

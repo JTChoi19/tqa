@@ -14,6 +14,7 @@ import { salesMix, mixList, MIX_COLS, type MixResult } from './classes';
 import { dataFlags } from './dataflags';
 import { lineAmounts, type Amounts } from './amounts';
 import { pmsParts, PMS_COLS } from './pmsparts';
+import { joinSupply, plannerStock, readSupply, splitTables, supplyReport, type Supply, type SupplyFiles } from './supply';
 import { cmpStr, fmtG, median, parseCsv, perStr, rng, toNum } from './util';
 
 export type Split = { columns: string[]; data: unknown[][] };
@@ -36,12 +37,38 @@ export class Engine {
   get loaded() { return !!this.st.monthly; }
 
   loadTables(tables: RawTable[]) {
+    // orders, receipts and stock files have part numbers and quantities too: do not count them as sales
+    const sp = splitTables(tables);
+    if (sp.supply.length && !sp.sales.length) return this.loadSupply(sp.supply);
+    tables = sp.sales;
     let d;
     try { d = buildFromTables(tables); } catch (e: any) { return { error: String(e.message || e) }; }
     const caps = d.capabilities;
     const phi = caps.has_customer ? partPhi(d.lines, d.monthly) : new Float64Array(d.monthly.parts.length);
     this.st = { monthly: d.monthly, master: d.master, lines: d.lines, phi, caps, audit: d.audit, stock: null, ret: null, veh: this.st.vehDemo ? null : this.st.veh ?? null };
+    if (sp.supply.length || this.supplyFiles.size) {
+      const r = this.loadSupply(sp.supply);
+      return { caps, audit: d.audit, source: 'upload', supply: r.supply, stock: r.stock };
+    }
     return { caps, audit: d.audit, source: 'upload' };
+  }
+
+  /** Purchase orders, goods receipts and the stock month file. They stay loaded when new sales files come in. */
+  supplyFiles: SupplyFiles = new Map();
+  supply: Supply | null = null;
+  loadSupply(tables: RawTable[]) {
+    const files = readSupply(tables, this.supplyFiles);
+    if (!files.size) return { error: 'These files are not purchase orders, goods receipts or a stock month file. Check the column names.' };
+    this.supplyFiles = files;
+    this.supply = joinSupply(files);
+    const t = plannerStock(this.supply);
+    if (t) this.st.stock = t as Stock;
+    return { source: 'supply', supply: supplyReport(files, this.supply), stock: t && this.st.monthly ? this.stockInfo() : null };
+  }
+  clearSupply() {
+    if (this.supply?.stock) this.st.stock = null;
+    this.supplyFiles = new Map(); this.supply = null;
+    return { ok: true };
   }
 
   loadStock(text: string) {
@@ -65,9 +92,12 @@ export class Engine {
       }
     }
     this.st.stock = { parts, cols } as Stock;
-    const known = new Set(this.st.monthly.parts as string[]);
+    return { ...this.stockInfo(), columns: head.filter((_, i) => i !== mi) };
+  }
+  private stockInfo() {
+    const { parts, cols } = this.st.stock as Stock, known = new Set(this.st.monthly.parts as string[]);
     const matched = parts.filter(p => known.has(p)).length;
-    return { rows: parts.length, matched, unmatched: parts.length - matched, columns: head.filter((_, i) => i !== mi) };
+    return { rows: parts.length, matched, unmatched: parts.length - matched, columns: Object.keys(cols) };
   }
 
   /** Make the plan. With commit = false (what-if), the forecasts of the last plan are used again and the session is not changed. */
