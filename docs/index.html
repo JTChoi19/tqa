@@ -342,8 +342,8 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <p class="sub">The stock plan has each part with its group, forecast, new maximum and the reason. The old orders are lines that are open for a long time, so the plan does not count them.</p>
   <div class="row"><button type="button" class="btn sec" id="dlCsv" hidden>Download the stock plan (CSV)</button><button type="button" class="btn sec" id="copyCsv">Copy the stock plan (CSV)</button><span class="note" id="copyNote" role="status"></span></div>
   <div id="oldBox" hidden><p class="sub" id="oldText"></p><div class="row"><button type="button" class="btn sec" id="dlOld" hidden>Download the old orders (CSV)</button><button type="button" class="btn sec" id="copyOld">Copy the old orders (CSV)</button><span class="note" id="oldNote" role="status"></span></div></div>
-  <h2 class="sec">Test on past months</h2>
-  <p class="sub" id="btSub">The test hides the last months, plans with the earlier months, and replays the hidden months.</p>
+  <h2 class="sec">Test of the forecast methods</h2>
+  <p class="sub" id="btSub">This test compares forecast methods. It does not test the stock plan.</p>
   <div class="row"><button type="button" class="btn sec" id="runBt">Run the test</button></div>
   <div class="split"><div class="scroll" id="btFill"></div><div class="scroll" id="btStock"></div></div>
   <h2 class="sec">Part classes (ABC-XYZ)</h2>
@@ -763,7 +763,7 @@ function renderReady(caps,src){
   if(!caps){$('readyList').innerHTML='<li><span class="no">✗</span> No data loaded yet <span class="note">Load sales files or try the demo data.</span></li>';return}
   const it=[[caps.segmentation,'Put parts into groups',`${caps.months} months of sales.`],
     [caps.forecast_selection,'Select the best forecast method',caps.forecast_selection?'':'Needs 9 months or more.'],
-    [caps.backtest,'Test the plan on past months',caps.backtest?`Uses the last ${caps.holdout} months.`:'Needs 9 months or more.'],
+    [caps.backtest,'Test the forecast methods',caps.backtest?`Uses the last ${caps.holdout} months.`:'Needs 9 months or more.'],
     [caps.optimisation,'Calculate stock levels','' ],
     [caps.has_cost,'Use real part costs',caps.has_cost?'':'No cost column. All parts use the same cost.'],
     [caps.has_customer,'Weight fleet customers',caps.has_customer?'':'No customer column.'],
@@ -831,12 +831,12 @@ let ANALYST=true;
 async function renderHow(run){
   if(!LIVE||!RUN)return;const a=await call('analyst',{run});if(!a)return;
   if(!run)for(const id of ['btFill','btStock','maeTab'])$(id).innerHTML='';
-  if(a.backtest){const fm=(c,v)=>pct(v);
-    $('btSub').textContent=`The test hides the last ${a.backtest.holdout} months, plans with the earlier months, and replays the hidden months. Higher "ready" with less stock is better.`;
-    table('btFill',{columns:['Group',...a.backtest.fill.columns.slice(1).map(c=>'Ready: '+c)],data:a.backtest.fill.data},fm);
-    table('btStock',{columns:['Group',...a.backtest.stock.columns.slice(1).map(c=>'Stock: '+c)],data:a.backtest.stock.data},(c,v)=>window.CAPS?.has_cost?pesoM(v):int(v));
+  if(a.backtest){const fm=(c,v)=>pct(v),name=c=>c.replace('Current rule (12-month average)','12-month average');
+    $('btSub').textContent=`This test compares forecast methods. It does not test the stock plan or the order list. It hides the last ${a.backtest.holdout} months, and gives each part the same rule: one order a month, and stock for 2 months at a 95% level. The plan uses weekly orders and the real delivery times, so it keeps much less stock. Do not compare these stock values with the plan.`;
+    table('btFill',{columns:['Group',...a.backtest.fill.columns.slice(1).map(c=>'Ready: '+name(c))],data:a.backtest.fill.data},fm);
+    table('btStock',{columns:['Group',...a.backtest.stock.columns.slice(1).map(c=>'Stock: '+name(c))],data:a.backtest.stock.data},(c,v)=>window.CAPS?.has_cost?pesoM(v):int(v));
     table('maeTab',a.backtest.mae,(c,v)=>v.toFixed(2));}
-  else if(!run){$('btSub').textContent='Select "Run the test" to test the plan on past months.'}
+  else if(!run){$('btSub').textContent='Select "Run the test" to compare the forecast methods on past months. It does not test the stock plan.'}
   table('grpSum',nice(a.summary),(c,v)=>c==='Share of parts'?pct(v):int(v));
   if(a.methods)table('methTab',nice({columns:a.methods.columns.slice(0,6),data:a.methods.data.map(r=>r.slice(0,6))}),(c,v)=>c==='Smoothing'?v.toFixed(2):v<10?v.toFixed(3):int(v));
   svgScatter('figScatter',a.points);

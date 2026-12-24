@@ -13,7 +13,7 @@ to select the stock level. The page has five parts:
 - **Order** (parts team): the fast-moving parts to order now with the quantity and the cost, the late orders to follow
   up, and the parts that came in again but do not move.
 - **Count** (parts team): the count sheet for the parts to count first.
-- **Method** (analysts): how the planner works, the test on past months, the part classes and groups, the full stock
+- **Method** (analysts): how the planner works, the test of the forecast methods, the part classes and groups, the full stock
   plan and the old open orders as files, and the settings.
 
 **Files** in the header opens the page to load data. It also has a data check (repeated sheets, missing months, returns,
@@ -78,7 +78,7 @@ npm run deadcheck -- ../demo/demo_sales.csv --stock ../demo/demo_stock.csv   # p
 | `src/stats.ts` | Poisson and negative binomial functions (same as SciPy). |
 | `src/optimization.ts` | Candidate levels, cost model and the MILP (HiGHS solver, `highs` package). |
 | `src/recommend.ts` | Turns the plan into decisions and plain-language reasons. |
-| `src/simulation.ts` | Inventory replay for the test on past months. |
+| `src/simulation.ts` | Inventory replay for the test of the forecast methods. |
 | `src/fleet.ts` | Fleet-customer weight (φ). |
 | `src/classes.ts` | Part classes (ABC-XYZ) for the Method page. |
 | `src/dataflags.ts` | Data check on the uploaded sales lines. |
