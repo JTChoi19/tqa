@@ -1356,7 +1356,7 @@ $('apply').onclick=async()=>{const bad=checkFields();
   if(!RUN){await keepSettings();$('setNote').textContent='The settings are saved for the next plan. Load data to make a plan.';return}
   if(await runAll()){await keepSettings();go('decisions',true);say('The plan is updated with the new settings.')}else APPLIED=old};
 FIELDS.forEach(e=>e.addEventListener('input',()=>{if(e.getAttribute('aria-invalid'))checkFields()}));
-$('costsOk').onchange=()=>{COSTS_OK=$('costsOk').checked;$('costMsg').hidden=COSTS_OK;keepSettings();if(RUN)renderRun(RUN)};
+$('costsOk').onchange=()=>{COSTS_OK=$('costsOk').checked;$('costMsg').hidden=COSTS_OK;keepSettings();if(RUN){renderRun(RUN);renderClear()}};
 $('reset').onclick=()=>{document.querySelectorAll('#settings input[type=number]').forEach(e=>e.value=e.defaultValue);checkFields();$('setNote').textContent='The default values are in the fields. Select "Apply settings" to use them.'};
 $('runBt').onclick=()=>renderHow(true);
 /* ----------- remember the data (off until the user selects it) ----------- */
