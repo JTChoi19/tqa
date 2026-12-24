@@ -205,4 +205,22 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.ok(wait.headline.value_rec < half.headline.value_rec); assert.equal(e.st.plan, plan);
   e.clearSupply(); assert.equal(e.lead, null);
 }
+// the rule for parts that rarely sell: no stock below 3 months with sales, one usual order from 3 months, if it is not too expensive
+{
+  const S = ['Material', 'Order Quantity', 'Purchased Cost (w/o VAT)', 'SRP Less Discount', 'Material Group Desc.', 'Invoice Creation Date'], rows: string[][] = [];
+  const sell = (m: string, q: number, cost: number, months: number[]) => months.forEach(k => rows.push([m, String(q), String(q * cost), String(q * cost * 1.4), 'G', `${2024 + Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}-10`]));
+  sell('OFTEN', 30, 10, Array.from({ length: 24 }, (_, k) => k)); sell('USEFUL', 4, 100, [14, 18, 21]); sell('DEAR', 4, 5000, [14, 18, 21]); sell('RARE', 2, 1, [20, 22]);
+  const plan = (s: Record<string, unknown>) => { const e = new Engine(highs); e.loadTables([T('s.csv', '', S, ...rows)]); const r: any = e.run(s); assert.ok(!r.error, r.error); return { r, S: Object.fromEntries((e.st.plan as any[]).map(p => [p.material, p])) }; };
+  const on = plan({ min_months: 3, usual_max_cost: 10000 }), off = plan({});
+  assert.deepEqual([on.S.RARE.S, on.S.USEFUL.S >= 4, on.S.DEAR.S], [0, true, off.S.DEAR.S]);
+  assert.ok(off.S.USEFUL.S < 4 && on.r.rule.on && !off.r.rule.on); assert.equal(on.S.OFTEN.S, Math.max(off.S.OFTEN.S, 30));
+  assert.ok(on.S.USEFUL.OH > off.S.USEFUL.OH && on.S.USEFUL.fill_rate >= off.S.USEFUL.fill_rate); assert.match(on.S.USEFUL.reason, /one usual order/);
+  assert.ok(plan({ min_months: 3, usual_max_cost: 20000 }).S.DEAR.S >= 4);
+  // an empty shelf: the part goes to the second list, not to "Order now", and the rare part to neither
+  const e = new Engine(highs); e.loadTables([T('s.csv', '', S, ...rows)]);
+  e.loadSupply([T('st.xlsx', 'S', ST, ['OFTEN', 'x', '0', 'A', '30', '10'], ['USEFUL', 'x', '0', 'B', '0', '100'], ['RARE', 'x', '0', 'B', '0', '1'], ['DEAR', 'x', '9', 'B', '0', '5000'])]);
+  assert.ok(!(e.run({ min_months: 3, usual_max_cost: 10000 }) as any).error);
+  assert.deepEqual((e.startList() as any).data.map((x: any) => [x[0], x[2], x[4] >= 4]), [['USEFUL', 3, true]]);
+  assert.deepEqual((e.supplyView() as any).orders.data.map((x: any) => x[0]), ['OFTEN']);
+}
 console.log('supply checks passed.', JSON.stringify(r.supply.open), r.supply.notes.length, 'notes');

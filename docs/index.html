@@ -313,10 +313,12 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <li><b>Put parts into groups.</b> The groups use how often a part sells (ADI) and how much the amount changes (CV²). The cut-offs are 1.32 and 0.49 (Syntetos and Boylan).</li>
     <li><b>Forecast.</b> For each group, the planner tests four methods (SES, Croston, SBA, TSB) on past months. It uses the method with the smallest error.</li>
     <li><b>Optimise.</b> For each part, a mixed-integer program (MILP) selects the maximum stock level with the lowest yearly cost. It must meet the service target in Settings. The HiGHS solver finds the plan.</li>
+    <li><b>Skip rare parts, stock useful ones.</b> The target counts units, so a few parts with many units can meet it. Thus the planner changes the levels after the solver. It keeps no stock of a part that sold in only 1 or 2 months. For a part that sold in 3 or more months, it keeps one usual order or more, if that order costs no more than the limit in Settings. In a usual order, 3 of 4 sale lines have this quantity or less. <span id="ruleNote"></span></li>
     <li><b>Compare.</b> The planner compares the plan with the current rule: 12-month average sales × (months between orders + months to delivery). If you load a stock file, the planner compares with the stock on hand and on order. "Ready now" is then the share of one day of sales that the shelf stock can supply on the day of the file.</li>
     <li><b>Delivery time.</b> When orders and receipts are loaded, the planner uses the days in which 9 of 10 order lines arrive. A part with 10 or more order lines in the last 12 months has its own time. The other parts use the time for all parts. A part with 3 to 9 lines uses its own usual time if that is longer.</li>
     <li><b>Summary page.</b> With the stock month file, stock that does not move is stock with no net use in the last 6 full months. A sale is from old stock when the part last came in more than 6 months before the month of the sale, or when the receipts do not show the part.</li>
     <li><b>Order page.</b> A part is fast-moving when it sold in half of the months or more. A part with use in half of the last 6 months of the stock file is also fast-moving when the sales files show less than half of that use. A part is in the list when it has no stock, or less stock than the use during the delivery time, and the open orders are not enough. The quantity brings the part to the new maximum. Without a stock plan for the part, the quantity is the average use during the delivery time and the time between orders. A quantity of 10 units or more that is also more than 2 months of use has a note, because TMP can reject it. An order line is late when it is open for more days than 9 of 10 order lines need, and old after 90 days.</li>
+    <li><b>Start to stock.</b> The second list on the Order page has the other parts that the plan keeps, when the stock file shows no unit on the shelf.</li>
     <li><b>Count page.</b> Each list has up to five parts from the order list that SAP shows as empty, the largest order cost first. The other parts are the parts on the Clear page, the largest stock value first. When one group is finished, the other group fills the list. A count is valid until SAP shows a different number of units, unless that number is the counted number.</li>
     <li><b>Cost of a shortage.</b> Cost = share of lost sales × lost margin + share of waits × extra cost of a wait. TQA has not confirmed these two values.</li>
   </ol>
@@ -365,6 +367,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <label>Months between orders (0.25 = one week)<input type="number" id="m_review_period" value="0.25" step="0.25" min="0.25" max="12"></label>
     <label>Not confirmed: sales lost when a part is not in stock (%)<input type="number" id="pct_lost" value="50" step="5" min="0" max="100"></label>
     <label>Not confirmed: extra cost when the customer waits (% of part cost)<input type="number" id="pct_emergency_premium" value="2" step="0.5" min="0" max="1000"></label>
+    <label>Keep one usual order of a part sold in 3 or more months, if it costs … or less (₱)<input type="number" id="m_usual_max_cost" value="10000" step="500" min="0" max="1000000"></label>
     <label>Parts to count each day<input type="number" id="n_per_day" value="25" min="5" max="200"></label>
   </div>
   <div class="row" style="margin-top:20px"><button type="button" class="btn" id="apply">Apply settings</button><button type="button" class="btn sec" id="reset">Use default values</button><span class="note" id="setNote" role="status"></span></div>
@@ -466,6 +469,7 @@ function renderRun(r){
   RUN=r;
   for(const [id,v] of [['howEmpty',1],['howView',0]])$(id).hidden=!!v;
   $('demoMsg').hidden=SOURCE!=='demo';
+  $('ruleNote').textContent=r.rule?.on?`In this plan, the rule leaves out ${plural(r.rule.skipped,'part')} and raises the level of ${plural(r.rule.usual,'part')}.`:'This plan does not use the rule, because the data has fewer than 12 months.';
   $('basis').textContent=`${plural(r.headline.lines_rec,'part line')} on the shelf in the plan, now ${int(r.headline.lines_now)}. The comparison is with: ${r.basis}. Data: ${r.months} months. ${r.lead?`Delivery time from your orders and receipts: 9 of 10 order lines arrive in ${plural(r.lead.usual,'day')} or less.`:`Delivery time: ${plural(+applied('m_lead_time'),'month')}, because no orders and receipts are loaded.`} The plan uses assumed cost values to rank the choices.`;
   const order=['Smooth','Erratic','Intermittent','Lumpy','Sparse'];const rules=[...r.rules].sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group));
   $('rules').innerHTML=`<thead><tr><th scope="col">Part group</th><th scope="col">Parts</th><th scope="col">Keep on shelf</th><th scope="col">Rule</th></tr></thead><tbody>${rules.map(g=>`<tr><td><b>${esc(g.name)}</b><br><span class="note">${esc(g.help)}</span></td><td class="n">${int(g.parts)}</td><td class="n">${int(g.stocked)}</td><td>${esc(g.rule)}</td></tr>`).join('')}</tbody>`;
@@ -677,16 +681,18 @@ function renderChecks(){const all=checks(),draw=(id,on)=>{const l=all.filter(x=>
 
 /* ----------- order page ----------- */
 let SP=null,OTAB='order',LISTS={},OSHOWN=100;
-/* LISTS: the three lists of the page. Each has its rows, its columns and its text. cell: [heading, value, class]. */
+/* LISTS: the four lists of the page. Each has its rows, its columns and its text. cell: [heading, value, class]. */
 async function refreshSupplyPage(){if(!LIVE)return;SP=SUPPLY?await call('supply_view'):null;const buy=!!(SP?.has_stock&&RUN),ok=buy||!!SP?.has_orders;
   $('spEmpty').hidden=ok;$('spView').hidden=!ok;renderOldOrders();if(!ok)return;
   const obj=t=>t.data.map(r=>Object.fromEntries(t.columns.map((c,i)=>[c,r[i]])));
-  const late=SP.has_orders&&SP.has_lead?await call('open_orders',{status:'Late'}):null,stop=buy&&DEAD?.receipts?await call('stop_list',deadSettings()):null;
+  const late=SP.has_orders&&SP.has_lead?await call('open_orders',{status:'Late'}):null,stop=buy&&DEAD?.receipts?await call('stop_list',deadSettings()):null,start=buy?await call('start_list'):null;
   const at=v=>v==='Yes'?'Out of stock':v==='No'?'In stock':'—';
   LISTS={};
   if(buy)LISTS.order={tab:'Order now',rows:obj(SP.orders),help:`These parts sell or are used in half of the months or more. The quantity brings the part to the new maximum. ${SP.order.large?`${plural(SP.order.large,'part')} ${SP.order.large===1?'has':'have'} a quantity of more than 2 months of use. TMP can reject such an order as irregular, so check it first.`:''}`,
     empty:'No fast-moving part needs an order now.',
     cols:[['Part number',r=>partLink(r)],['Name',r=>esc(r.description)],['On hand',r=>int(r.on_hand),'n'],['On order',r=>int(r.on_order),'n'],['Order',r=>`<b>${int(r.order_qty)}</b>`,'n'],['Cost',r=>peso(r.order_cost),'n'],['Note',r=>{const c=countOf({m:r.material,sap:r.on_hand});return (c&&c.n!==r.on_hand?`<b class="off">Counted ${int(c.n)} on the shelf.</b> `:'')+esc(r.note)}]]};
+  if(start){const rows=obj(start);LISTS.start={tab:'Start to stock',rows,help:`These parts sell sometimes, and the shelf is empty. The plan keeps a small stock of each. ${rows.length?`All of them cost ${peso(rows.reduce((a,r)=>a+(r.order_cost||0),0))}, so order them after the "Order now" list, from the top. The parts that sell most often are first.`:''}`,empty:'The shelf has stock of each part that the plan keeps.',
+    cols:[['Part number',r=>partLink({...r,note:''})],['Name',r=>esc(r.description)],['Months with sales',r=>`${int(r.months_with_sales)} of ${RUN.months}`,'n'],['Order',r=>`<b>${int(r.order_qty)}</b>`,'n'],['Cost',r=>peso(r.order_cost),'n'],['Note',r=>{const c=countOf({m:r.material,sap:r.on_hand});return c&&c.n!==r.on_hand?`<b class="off">Counted ${int(c.n)} on the shelf.</b>`:''}]]}}
   if(late)LISTS.late={tab:'Follow up',rows:obj(late.rows),total:late.total,help:'These orders are open for more days than 9 of 10 order lines need. Ask the supplier for a date.',empty:'No order is late.',
     cols:[['Part number',r=>`<b>${esc(r.material)}</b>`],['Name',r=>esc(r.description)],['Order number',r=>esc(r.po)],['Days open',r=>int(r.days_open),'n'],['Units late',r=>int(r.units),'n'],['Value',r=>peso(r.value),'n'],['On the shelf',r=>at(r.out_of_stock)]]};
   if(stop)LISTS.stop={tab:'Do not reorder',rows:obj(stop),help:'These parts came in again during the last 12 months, but they do not move. Do not order them again. Find out who asked for them.',empty:'No part came in again without a sale.',
@@ -703,10 +709,10 @@ function renderSupplyPage(){const s=SP,o=s.order,buy=LISTS.order,stockFile=SUPPL
   $('spTabs').innerHTML=Object.keys(LISTS).map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===OTAB}">${LISTS[k].tab} (${int(n(k))})</button>`).join('');
   const L=LISTS[OTAB];for(const id of ['ordBtns','ordMoreRow'])$(id).hidden=!L;
   if(!L){$('spHelp').textContent='Load goods receipts to see which orders are late.';$('ordTab').innerHTML='';return}
-  const wrong=OTAB==='order'?L.rows.filter(r=>{const c=countOf({m:r.material,sap:r.on_hand});return c&&c.n>r.on_hand}).length:0;
+  const wrong=OTAB==='order'||OTAB==='start'?L.rows.filter(r=>{const c=countOf({m:r.material,sap:r.on_hand});return c&&c.n>r.on_hand}).length:0;
   $('spHelp').textContent=(wrong?`You counted units of ${plural(wrong,'part')} that SAP does not show. Correct SAP and load a new stock file before you order ${wrong===1?'it':'them'}. `:'')+L.help;
-  $('dlOrd').textContent={order:'Download the order list (CSV)',late:'Download the late orders (CSV)',stop:'Download this list (CSV)'}[OTAB];
-  $('copyOrd').textContent=OTAB==='order'?'Copy part numbers and quantities':'Copy this list (CSV)';
+  $('dlOrd').textContent={order:'Download the order list (CSV)',late:'Download the late orders (CSV)',start:'Download this list (CSV)',stop:'Download this list (CSV)'}[OTAB];
+  $('copyOrd').textContent=OTAB==='order'||OTAB==='start'?'Copy part numbers and quantities':'Copy this list (CSV)';
   $('ordTab').innerHTML=`<thead><tr>${L.cols.map(c=>`<th scope="col"${c[2]?' class="n"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${L.rows.slice(0,OSHOWN).map(r=>{const cells=L.cols.map((c,i)=>`<td${c[2]?' class="n"':i?'':' style="white-space:nowrap"'}>${c[1](r)}</td>`).join('');return cells.includes('rowbtn')?`<tr class="click" data-m="${esc(r.material)}">${cells}</tr>`:`<tr>${cells}</tr>`}).join('')||`<tr><td colspan="${L.cols.length}">${L.empty}</td></tr>`}</tbody>`;
   openRows('ordTab');
   $('ordMore').hidden=L.rows.length<=OSHOWN;
@@ -717,9 +723,10 @@ function renderOldOrders(){const o=SP?.old;$('oldBox').hidden=!o?.lines;if(!o?.l
 $('spTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;OTAB=b.dataset.k;OSHOWN=100;$('ordNote').textContent='';renderSupplyPage();$('spTabs').querySelector('[aria-pressed=true]').focus()};
 $('ordMore').onclick=()=>{const n=OSHOWN;OSHOWN+=100;renderSupplyPage();const t=$('ordTab').querySelectorAll('tbody tr')[n];if(t){const b=t.querySelector('button')||t;if(b===t)t.tabIndex=-1;b.focus()}};
 const stopCsv=()=>[['material','description','units_received_and_not_sold','value','last_receipt_month','last_sale_month'],...LISTS.stop.rows.map(r=>[r.material,r.description,r.unsold_units_received_last_12_months,r.value_of_unsold_units_received,r.last_receipt_month,r.last_sale_month])].map(r=>r.map(csvCell).join(',')).join('\n')+'\n';
-const orderText=()=>OTAB==='order'?call('order_csv'):OTAB==='late'?call('open_csv',{status:'Late'}):Promise.resolve(stopCsv());
-$('dlOrd').onclick=()=>{const k=OTAB;orderText().then(t=>t!=null&&download(t,`tqa_${{order:'order_list',late:'late_orders',stop:'do_not_reorder'}[k]}_${new Date().toISOString().slice(0,10)}.csv`,'ordNote','List downloaded.',true))};
-$('copyOrd').onclick=()=>OTAB==='order'?copy(LISTS.order.rows.map(r=>r.material+'\t'+r.order_qty).join('\n'),'ordNote','Copied: the part number and the quantity in two columns. Paste them into Excel or SAP.')
+const startCsv=()=>{const k=['material','description','months_with_sales','on_hand','order_qty','unit_cost','order_cost'];return [k,...LISTS.start.rows.map(r=>k.map(c=>r[c]))].map(r=>r.map(csvCell).join(',')).join('\n')+'\n'};
+const orderText=()=>OTAB==='order'?call('order_csv'):OTAB==='late'?call('open_csv',{status:'Late'}):Promise.resolve(OTAB==='start'?startCsv():stopCsv());
+$('dlOrd').onclick=()=>{const k=OTAB;orderText().then(t=>t!=null&&download(t,`tqa_${{order:'order_list',late:'late_orders',start:'start_to_stock',stop:'do_not_reorder'}[k]}_${new Date().toISOString().slice(0,10)}.csv`,'ordNote','List downloaded.',true))};
+$('copyOrd').onclick=()=>OTAB==='order'||OTAB==='start'?copy(LISTS[OTAB].rows.map(r=>r.material+'\t'+r.order_qty).join('\n'),'ordNote','Copied: the part number and the quantity in two columns. Paste them into Excel or SAP.')
   :orderText().then(t=>t!=null&&copy(t,'ordNote','List copied. Paste it into Excel.'));
 /* ----------- parts ----------- */
 /* Find a part from the header: one match opens at once, more matches open a list. */
@@ -734,11 +741,12 @@ $('find').onsubmit=e=>{e.preventDefault();const q=$('findQ').value.trim();if(q)f
 $('foundClose').onclick=()=>$('found').close();$('found').onclick=e=>{if(e.target===$('found'))$('found').close()};
 /* The part details give the same answer as the Order and Clear pages. A stock CSV file has no order list, so the plan gives the number. */
 function partLists(m,r){const o=LISTS.order?.rows.find(x=>x.material===m),c=CLEAR.find(x=>x.m===m),q=LISTS.order?o?.order_qty:r.order_qty;
-  return (q?`Order now: <b>${int(q)}</b>.`:'No order is necessary now.')+(c?` On the Clear page: ${plural(c.units,'unit')} to decide on.`:'')}
+  const w=LISTS.start?.rows.find(x=>x.material===m);
+  return (q?`Order now: <b>${int(q)}</b>.`:w?`Not urgent: order <b>${int(w.order_qty)}</b> to start to stock it.`:'No order is necessary now.')+(c?` On the Clear page: ${plural(c.units,'unit')} to decide on.`:'')}
 function renderPart(d){
   const r=d.rec||{};
   $('detail').innerHTML=`<h2 id="partHead" tabindex="-1">${esc(d.material)}</h2><p style="margin:2px 0 10px">${esc([d.desc,d.group].filter(Boolean).join(' · '))}</p>
-    ${r.action?`<p><span class="tag ${TAG[r.action]}">${esc(r.action)}</span></p><p style="font-size:17px;margin:8px 0"><b>New maximum: ${int(r.S)} units.</b> Now: ${int(r.current_level)}.</p>
+    ${r.action?`<p><span class="tag ${TAG[r.action]}">${esc(r.action)}</span></p><p style="font-size:17px;margin:8px 0"><b>New maximum: ${plural(r.S,'unit')}.</b> Now: ${int(r.current_level)}.</p>
     ${r.on_hand!=null?`<p>On hand: <b>${int(r.on_hand)}</b>. ${partLists(d.material,r)}</p>`:''}
     <p>${esc(r.reason)}</p><p class="note">Ready when a customer asks: ${pct(r.fill_rate)}.</p>`:`<p class="note">This part is not in the plan. It did not sell in the planning period.</p>${d.on_hand!=null?`<p>On hand: <b>${int(d.on_hand)}</b>.</p>`:''}`}
     ${d.y.length?`<div class="fig" id="figPart" style="min-height:220px"></div><p class="note">Grey bars: units sold each month. Black line: forecast (${esc(d.method)}).</p>`:'<p class="note">The sales files have no sale of this part.</p>'}`;
@@ -758,7 +766,7 @@ async function call(fn,...a){if($('alert').firstChild)showError('');busy(true,'C
 /* The calculations use only the values from the last "Apply settings" that passed the checks. */
 const FIELDS=[...document.querySelectorAll('#settings input[type=number]')];
 /* The values that the page does not ask for: [label, value]. A saved file of settings from an earlier version does not change them. */
-const FIXED={m_lead_time:['Months from order to delivery, when no orders and receipts are loaded',1],m_scope:['Plan parts sold in the last … months',12],pct_critical_floor:['Target for critical parts, from the stock file template (%)',98],
+const FIXED={m_min_months:['Keep no stock of a part that sold in fewer than … months (used with 12 months of data or more)',3],m_lead_time:['Months from order to delivery, when no orders and receipts are loaded',1],m_scope:['Plan parts sold in the last … months',12],pct_critical_floor:['Target for critical parts, from the stock file template (%)',98],
   pct_capital_rate:['Cost of money (% per year)',12],pct_storage_rate:['Storage cost (% of part cost per year)',5],pct_omega0:['Loss of value (% per year)',2],pct_omega1:['Extra loss of value for each month without sales (%)',1],m_tau:['Months without sales before the extra loss',6],
   m_order_cost:['Order cost for each part line (₱)',50],pct_rho:['Chance that a lost sale also loses the next visit (%)',0],m_clv:['Service value of one visit (₱)',3000],pct_salvage_rate:['Scrap value (% of part cost)',5],m_excess_horizon_years:['Years that extra stock stays on the shelf',3],
   m_tmp_kappa:['TMP limit for each order (× normal monthly sales, 0 = none)',0],m_max_lines:['Maximum number of part lines (0 = no limit)',0],m_budget:['Stock budget (₱, 0 = none)',0],
