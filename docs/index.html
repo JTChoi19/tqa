@@ -142,7 +142,7 @@ code{font-size:13px;background:var(--band);padding:1px 5px}
 #detail{padding:20px}#detail h2{font-size:24px}
 body:has(dialog[open]){overflow:hidden}
 @media print{.chips,.role,.bar,.btn,.busy,.row,.data,.skip,#alert{display:none!important}.top{padding:0 0 8px;border-bottom:2px solid #000}
-  main{padding:6px 0;max-width:none}.hero h1{font-size:22px;max-width:none}.hero p{font-size:13px;margin-top:4px}.kpis{margin:8px 0;gap:8px}.kpis>*{grid-column:span 3!important}.kpi{padding:6px 2px 2px}.kpi b{font-size:20px}.kpi span,.kpi i{font-size:11px}.fig{min-height:150px!important;break-inside:avoid}h2.sec{margin:10px 0 4px;font-size:15px}.sub{font-size:11px;margin-bottom:4px}.cards{gap:8px}.cards>*{grid-column:span 4!important}.card{break-inside:avoid;padding:8px}.card .n{font-size:20px}.card h3{font-size:14px}.card p{font-size:11px}.msg{padding:4px 8px;margin:4px 0;font-size:11px}body{font-size:11px}#ovList li{margin:2px 0}}
+  main{padding:6px 0;max-width:none}.hero h1{font-size:22px;max-width:none}.hero p{font-size:13px;margin-top:4px}.kpis{margin:8px 0;gap:8px}.kpis>*{grid-column:span 3!important}.kpi{padding:6px 2px 2px}.kpi b{font-size:20px}.kpi span,.kpi i{font-size:11px}.fig{min-height:150px!important;break-inside:avoid}h2.sec{margin:10px 0 4px;font-size:15px}.sub{font-size:11px;margin-bottom:4px}.cards{gap:8px}.cards>*{grid-column:span 4!important}.cards>:first-child:nth-last-child(4),.cards>:first-child:nth-last-child(4)~*{grid-column:span 3!important}.card{break-inside:avoid;padding:8px}.card .n{font-size:20px}.card h3{font-size:14px}.card p{font-size:11px}.msg{padding:4px 8px;margin:4px 0;font-size:11px}body{font-size:11px}#ovList li{margin:2px 0}}
 @page{size:A4;margin:12mm}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start!important;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty,.stack td.xs{display:none}
   .stack tr.click td:first-child{padding-inline-start:0;font-weight:600;font-size:16px}.stack tr.click td:first-child::before{display:none}
@@ -178,6 +178,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <main id="main" tabindex="-1">
 <div id="alert" role="alert"></div>
 <p class="vh" id="status" role="status"></p>
+<div class="msg info" id="demoMsg" hidden><b>This is fake demo data.</b> The parts, sales, vehicles and costs are invented. Load your own data on the <a href="#load">Load data</a> page.</div>
 <!-- ============ DECISIONS ============ -->
 <section id="decisions">
   <div id="empty">
@@ -186,7 +187,6 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <p class="note" id="emptyNote">The calculator starts in the background. This takes a few seconds the first time.</p>
   </div>
   <div id="planView" hidden>
-  <div class="msg info" id="demoMsg" hidden><b>This is fake demo data.</b> The parts, sales, customers and costs are invented. Load your own data on the Load data page.</div>
   <div class="hero"><h1 id="headline">Stock decisions</h1><p id="subline"></p></div>
   <div class="kpis" id="kpis"></div>
   <div id="stockBox"></div>
@@ -223,7 +223,6 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <section id="overview" hidden>
   <div id="ovEmpty"><h1 class="pg">Overview</h1><div class="msg info">There is no data yet. <a href="#load">Load your data</a>, or try the demo data there.</div></div>
   <div id="ovView" hidden>
-  <div class="msg info" id="ovDemo" hidden><b>This is fake demo data.</b> The parts, sales, customers and costs are invented.</div>
   <div class="hero"><h1 id="ovHead">Overview</h1><p id="ovSub"></p></div>
   <div class="kpis" id="ovKpis"></div>
   <h2 class="sec">Parts sales by month</h2>
@@ -241,7 +240,6 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <section id="dead" hidden>
   <div id="deadEmpty"><h1 class="pg">Dead stock</h1><div class="msg info">There is no data yet. <a href="#load">Load your data</a>, or try the demo data there.</div></div>
   <div id="deadView" hidden>
-  <div class="msg info" id="deadDemo" hidden><b>This is fake demo data.</b> The parts, sales and costs are invented.</div>
   <div class="hero"><h1 id="deadHead">Dead stock</h1><p id="deadSub"></p></div>
   <div class="kpis" id="deadKpis"></div>
   <div id="deadNotes"></div>
@@ -253,7 +251,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <p class="sub" id="recSub"></p>
     <div class="fig" id="figRec" style="min-height:220px"></div></div>
     <h2 class="sec">What to do</h2>
-    <p class="sub">The suggested action for each dead, slow or unsold part, and the stock above the new maximum.</p>
+    <p class="sub">The suggested action for each dead, slow or unsold part, and the stock above the new maximum. TQA has not confirmed these actions, so count and confirm first.</p>
     <div class="scroll" id="deadWays"></div>
     <h2 class="sec">Dead, slow and unsold stock by material group</h2>
     <div class="scroll" id="deadGroups"></div>
@@ -263,9 +261,9 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   </div>
   <div data-for="parts">
     <h2 class="sec">What to do</h2>
-    <p class="sub">Each card is one action. Select "Show parts" to see the parts. The suggested action depends on how long ago the part last sold or last came in. Change the limits in Settings.</p>
+    <p class="sub">Each card is one action. Select "Show parts" to see the parts. The suggested action depends on how long ago the part last sold or last came in. TQA has not confirmed these actions, so count and confirm first. Change the limits in Settings.</p>
     <div class="cards" id="wayCards"></div>
-    <div id="cntBox" hidden><h2 class="sec">Count sheet</h2>
+    <div id="cntBox" hidden><h2 class="sec" id="cntHead">Count sheet</h2>
     <p class="sub" id="cntSub"></p>
     <div class="row"><button type="button" class="btn" id="dlCnt" hidden>Download the count sheet (CSV)</button><button type="button" class="btn sec" id="copyCnt">Copy the count sheet (CSV)</button><span class="note" id="cntNote" role="status"></span></div></div>
     <h2 class="sec">Watchlist</h2>
@@ -288,7 +286,6 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <div id="retEmpty"><h1 class="pg">Customer retention</h1><div class="msg info">There is no data yet. <a href="#load">Load your data</a>, or try the demo data there.</div></div>
   <div id="retNoVin" hidden><h1 class="pg">Customer retention</h1><div class="msg">The sales data has no VIN column, so the planner cannot follow vehicles. Use a PRS export that has the workshop lines with the VIN, the KM reading and the job description (for example "10,000 KM CHECK-UP").</div></div>
   <div id="retView" hidden>
-  <div class="msg info" id="retDemo" hidden><b>This is fake demo data.</b> The vehicles, plates and visits are invented.</div>
   <div class="hero"><h1 id="retHead">Customer retention</h1><p id="retSub"></p></div>
   <div class="kpis" id="retKpis"></div>
   <p class="note" id="retBasis"></p>
@@ -361,7 +358,6 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <section id="mix" hidden>
   <div id="mixEmpty"><h1 class="pg">Sales mix</h1><div class="msg info">There is no data yet. <a href="#load">Load your data</a>, or try the demo data there.</div></div>
   <div id="mixView" hidden>
-  <div class="msg info" id="mixDemo" hidden><b>This is fake demo data.</b> The parts, sales and costs are invented.</div>
   <div class="hero"><h1 id="mixHead">Sales mix</h1><p id="mixSub"></p></div>
   <div class="kpis" id="mixKpis"></div>
   <p class="note" id="mixBasis"></p>
@@ -434,15 +430,11 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <div class="row">
     <label style="flex:1 1 180px">Decision<select id="fAction"><option>All</option><option>Stop stocking</option><option>Keep less</option><option>Keep more</option><option>Start stocking</option><option>No change</option></select></label>
     <label style="flex:1 1 220px">Part group<select id="fGroup"><option value="All">All</option><option value="Smooth">Steady sellers</option><option value="Erratic">Steady sellers, uneven amounts</option><option value="Intermittent">Occasional sellers</option><option value="Lumpy">Occasional sellers, uneven amounts</option><option value="Sparse">Rare parts</option></select></label>
-    <label style="flex:1 1 180px" id="fListWrap" hidden>List<select id="fList"><option value="">All parts</option><option value="order">Order this month</option><option value="clear">Clear out</option></select></label>
+    <label style="flex:1 1 180px" id="fListWrap" hidden>List<select id="fList"><option value="">All parts</option><option value="order">Order this month</option><option value="clear">Clear first</option></select></label>
     <label style="flex:2 1 240px">Search part number or name<input id="fQ" type="search" placeholder="For example DEMO-0012 or FILTER"></label>
   </div>
   <div class="scroll tall"><table class="stack" id="partsTab"></table></div><p class="note" id="partsNote" role="status"></p>
   <div class="row"><button type="button" class="btn" id="dlCsv" hidden>Download full list (CSV)</button><button type="button" class="btn sec" id="copyCsv">Copy full list (CSV)</button><span class="note" id="copyNote" role="status"></span></div>
-  <dialog class="panel" id="panel" aria-labelledby="partHead">
-    <header><button type="button" class="btn sec" id="partPrev">Previous</button><button type="button" class="btn sec" id="partNext">Next</button><button type="button" class="btn" id="partClose">Close</button></header>
-    <div id="detail"></div>
-  </dialog>
   </div>
 </section>
 
@@ -527,7 +519,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <section id="settings" hidden>
   <h1 class="pg">Settings</h1>
   <p class="sub">The planner uses these values to calculate the decisions. Select "Apply settings" after a change.</p>
-  <div class="msg" id="costMsg"><b>The cost values are assumed.</b> TQA has not confirmed them. The planner shows units only. When TQA confirms the values, enter them and select the box below. The planner then shows the yearly cost in pesos.</div>
+  <div class="msg" id="costMsg"><b>The cost values are assumed.</b> TQA has not confirmed them. The planner uses them to rank the choices, but does not show a yearly cost. When TQA confirms the values, enter them and select the box below. The planner then shows the yearly cost in pesos.</div>
   <label class="chk"><input type="checkbox" id="costsOk"> TQA has confirmed these cost values</label>
   <h2 class="sec">Ordering</h2>
   <div class="grid">
@@ -559,7 +551,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <label>Years extra stock stays on the shelf<input type="number" id="m_excess_horizon_years" value="3" step="0.5" min="0" max="20"></label>
   </div>
   <h2 class="sec">Dead stock</h2>
-  <p class="sub">Age is the number of months since the last sale. The sales data does not show when a part arrived.</p>
+  <p class="sub">Age is the number of months since the last sale. When goods receipts are loaded, the suggested action also uses the months since the last receipt.</p>
   <div class="grid">
     <label>Slow: no sale for … months or more<input type="number" id="d_slow_months" value="6" min="1" max="120"></label>
     <label>Dead: no sale for … months or more<input type="number" id="d_dead_months" value="12" min="2" max="120"></label>
@@ -615,7 +607,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <p>Stock value = on hand × unit cost (from the stock file, else the average cost in the sales data). Units above the maximum = on hand − the new maximum from the stock plan.</p>
     <p>Suggested action: dead or slow parts with no units above the maximum: keep, do not order more. Slow (6 to 11 months): return to the supplier or move to another dealer. Dead (12 to 23 months): sell at a discount. 24 months or more, or no sales in the data: scrap or sell for salvage. When goods receipts are loaded, the months count from the last sale or the last receipt, whichever is the more recent. TQA has not yet confirmed which of these ways it can use.</p>
     <p>Vehicle model: the model on most of the part's workshop lines. A model "visits the workshop much less" when its lines in the last 6 months are less than half of the earlier monthly rate.</p>
-    <p>The clear-out list on the Stock decisions page is different. It clears units only when the assumed costs make clearing cheaper than keeping.</p></div></details>
+    <p>Stock to clear: all units above the new maximum in dead, slow and unsold parts. Stock decisions, the Overview and this page show the same number. The "Clear first" list has only the units that cost more to keep than to clear, with the assumed costs. It can also have units of parts that still sell.</p></div></details>
   <details><summary>Customer retention rules</summary><div class="note">
     <p>A vehicle is one VIN on the workshop lines. A visit is one vehicle in one month. The PMS step comes from the job description (for example "10,000 KM CHECK-UP"). Counter sales have no VIN, so they are not in this page.</p>
     <p>Next PMS: 1,000 km, then 5,000 km, then every 5,000 km. If the last visit was not a PMS, the next step is the first step above the last KM reading. Due month = last visit + (next step − last KM) ÷ KM per month, but not more than 6 months later. KM per month comes from the vehicle's first and last readings, else the median of the model, else the median of all vehicles.</p>
@@ -636,6 +628,11 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <p>The MILP selects one level per part. It minimises total cost subject to the service target, the critical-part targets, the budget, the line limit and the TMP limit. With stock on hand, it can also clear out extra units: S + kept + cleared ≥ on hand.</p></div></details>
 </section>
 <div class="busy" id="busy">Working…</div>
+<!-- Part details: opens from any list of parts. -->
+<dialog class="panel" id="panel" aria-labelledby="partHead">
+  <header><button type="button" class="btn sec" id="partPrev">Previous</button><button type="button" class="btn sec" id="partNext">Next</button><button type="button" class="btn" id="partClose">Close</button></header>
+  <div id="detail"></div>
+</dialog>
 </main>
 
 <script>
@@ -749,8 +746,8 @@ function renderRun(r){
   const e=r.extra||{};
   $('stockBox').innerHTML=r.has_stock?`<h2 class="sec">What to do now</h2><div class="cards" style="margin-bottom:10px">
     <div class="card more"><h3>Order now</h3><div class="n">${plural(e.order?.parts??0,'part')}</div><p>${int(e.order?.units)} units. Order up to the new maximum for each part.</p><button type="button" class="btn link" data-list="order">Show order list</button></div>
-    <div class="card stop"><h3>Clear out</h3><div class="n">${plural(e.clear?.parts??0,'part')}</div><p>${int(e.clear?.units)} units. Sell or scrap these units. They cost more to keep than to clear.</p><button type="button" class="btn link" data-list="clear">Show clear-out list</button></div></div>`:
-    `<p class="note">Load stock on hand (Load data) to get an order list and a clear-out list.</p>`;
+    <div class="card stop"><h3>Clear dead stock</h3><div class="n" id="clrN"></div><p id="clrText"></p><button type="button" class="btn link" data-go="dead">Show dead stock</button>${e.clear?.parts?`<button type="button" class="btn link" data-list="clear">Show what to clear first (${plural(e.clear.parts,'part')})</button>`:''}</div></div>`:
+    `<p class="note">Load stock on hand (Load data) to get an order list and the dead stock to clear.</p>`;
   const ms=r.timing_ms?Object.values(r.timing_ms).reduce((a,b)=>a+b,0):0;
   $('basis').textContent=`Comparison: ${r.basis}. Data: ${r.months} months. ${r.lead?`Delivery time from your orders and receipts: 9 of 10 order lines arrive in ${plural(r.lead.usual,'day')} or less.`:`Delivery time from Settings: ${plural(+applied('m_lead_time'),'month')}.`} ${COSTS_OK?'Uses confirmed cost values.':'Uses assumed cost values to rank the choices.'}${ms?` Calculated in ${(ms/1000).toFixed(1)} s.`:''}`;
   const cls={'Stop stocking':'stop','Keep less':'less','Keep more':'more','Start stocking':'start','No change':'same'};
@@ -761,6 +758,7 @@ function renderRun(r){
   $('rules').innerHTML=`<thead><tr><th scope="col">Part group</th><th scope="col">Parts</th><th scope="col">Keep on shelf</th><th scope="col">Rule</th></tr></thead><tbody>${rules.map(g=>`<tr><td><b>${esc(g.name)}</b><br><span class="note">${esc(g.help)}</span></td><td class="n">${int(g.parts)}</td><td class="n">${int(g.stocked)}</td><td>${esc(g.rule)}</td></tr>`).join('')}</tbody>`;
   svgBars('figGroups',rules.map(g=>({label:g.name,a:g.lines_now||0,b:g.stocked})));
   document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{$('fAction').value=b.dataset.action;$('fList').value='';go('parts',true);loadParts()});
+  document.querySelectorAll('#stockBox [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,true));
   document.querySelectorAll('[data-list]').forEach(b=>b.onclick=()=>{$('fAction').value='All';$('fList').value=b.dataset.list;go('parts',true);loadParts()});
   $('fListWrap').hidden=!r.has_stock;
   if(r.methods)table('methTab',nice(r.methods),(c,v)=>c==='Smoothing'?v.toFixed(2):int(v));
@@ -779,14 +777,13 @@ async function renderCases(){
 const peso=v=>v==null||isNaN(v)?'—':Math.abs(v)>=1e6?pesoM(v):'₱'+Math.round(v).toLocaleString('en-US');
 let OV=null,DEAD=null;
 function renderOverview(){
-  const o=OV,d=DEAD;if(!o||!RUN)return;
+  const o=OV,d=DEAD,risk=!!(SP?.has_orders&&SP.has_stock);if(!o||!RUN)return;
   for(const [id,v] of [['ovEmpty',1],['ovView',0]])$(id).hidden=!!v;
-  $('ovDemo').hidden=SOURCE!=='demo';
   const gp=o.revenue_12m-o.cost_12m,gpr=o.revenue_12m?gp/o.revenue_12m:NaN,last=`last ${o.window} months`;
   const stuck=d?(d.has_on_hand?peso(d.stuck_value):`${int(d.stuck_parts)} part lines`):'—';
   $('ovHead').textContent=o.has_price?`Parts sales: ${peso(o.revenue_12m)} in the ${last}.`:`${int(o.parts_sold_12m)} parts sold in the ${last}.`;
-  $('ovSub').textContent=d?(d.has_on_hand?`${stuck} of stock has not sold for ${d.settings.slow_months} months or more. Stop stocking ${int(RUN.actions[0].parts)} part line${RUN.actions[0].parts===1?'':'s'}.`
-    :`${stuck} have not sold for ${d.settings.slow_months} months or more. Load stock on hand to see the pesos.`):'';
+  $('ovSub').textContent=(risk&&SP.out?`${plural(SP.out,'fast-moving part')} ${SP.out===1?'is':'are'} out of stock. `:'')+(d?(d.has_on_hand?`${stuck} of stock has not sold for ${d.settings.slow_months} months or more. Stop stocking ${int(RUN.actions[0].parts)} part line${RUN.actions[0].parts===1?'':'s'}.`
+    :`${stuck} have not sold for ${d.settings.slow_months} months or more. Load stock on hand to see the pesos.`):'');
   const chg=(a,b)=>b?`${a>=b?'+':'−'}${Math.round(Math.abs(a/b-1)*100)}% from the ${o.window} months before`:'';
   const k=[['Parts sales, '+last,o.has_price?peso(o.revenue_12m):'—',chg(o.revenue_12m,o.revenue_prev)],
     ['Gross profit, '+last,o.has_price&&o.has_cost?peso(gp):'—',o.has_price&&o.has_cost?`${pct(gpr)} of sales`:'Needs cost and sales amounts'],
@@ -795,13 +792,15 @@ function renderOverview(){
   $('ovKpis').innerHTML=k.map(([l,v,t,w])=>`<div class="kpi${w?' warn':''}"><span>${esc(l)}</span><b>${esc(v)}</b><i>${esc(t)}</i></div>`).join('');
   $('ovChartSub').textContent=o.has_cost?'Grey bars: parts sales without VAT. Red line: gross profit (sales − cost).':'Grey bars: parts sales without VAT.';
   if(o.has_price)svgSales('figSales',o);else $('figSales').innerHTML='<p class="note">The sales data has no sales amount column.</p>';
-  $('ovCards').innerHTML=`<div class="card stop"><h3>Clear dead stock</h3><div class="n">${d&&d.has_on_hand?peso(d.free_value):int(d?.stuck_parts)}</div><p>${d&&d.has_on_hand?'Stock value above the new maximum in dead, slow and unsold parts.':'Part lines that did not sell for 6 months or more.'}</p><button type="button" class="btn link" data-go="dead">Show dead stock</button></div>
+  $('ovCards').innerHTML=`${risk?`<div class="card stop"><h3>Order fast-moving parts</h3><div class="n">${plural(SP.out,'part')}</div><p>Out of stock, of ${int(SP.fast)} fast-moving parts. ${int(SP.out_not_ordered)} of them ${SP.out_not_ordered===1?'has':'have'} no open order. ${plural(SP.late.lines,'order line')} ${SP.late.lines===1?'is':'are'} late.</p><button type="button" class="btn link" data-go="supply">Show supply</button></div>`:''}
+    <div class="card stop"><h3>Clear dead stock</h3><div class="n">${d&&d.has_on_hand?peso(d.free_value):int(d?.stuck_parts)}</div><p>${d&&d.has_on_hand?`${plural(d.free_parts,'part')} with units above the new maximum. Count them first.`:'Part lines that did not sell for 6 months or more.'}</p><button type="button" class="btn link" data-go="dead">Show dead stock</button></div>
     <div class="card more"><h3>Change stock levels</h3><div class="n">${int(RUN.headline.lines_rec)}</div><p>Part lines to keep on the shelf. Now: ${int(RUN.headline.lines_now)}. Parts ready when a customer asks: ${pct(RUN.headline.ready_rec)}.</p><button type="button" class="btn link" data-go="decisions">Show stock decisions</button></div>`
     +(RET&&RET.has_vehicles?`<div class="card start"><h3>Win back service customers</h3><div class="n">${int(RET.counts['Late']+RET.counts['Lost'])}</div><p>Vehicles late for PMS (${int(RET.counts['Late'])}) or lost (${int(RET.counts['Lost'])}).</p><button type="button" class="btn link" data-go="ret">Show customer retention</button></div>`:'');
   document.querySelectorAll('#ovCards [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,true));
   const li=[];
   li.push(`Stock: keep ${int(RUN.headline.lines_rec)} part lines on the shelf (now ${int(RUN.headline.lines_now)}). Parts ready when a customer asks: ${pct(RUN.headline.ready_rec)} with the plan, ${pct(RUN.headline.ready_now)} now.`);
-  if(d)li.push(d.has_on_hand?`Dead stock: ${peso(d.stuck_value)} in ${int(d.stuck_parts)} part lines that do not sell. ${peso(d.free_value)} can be cleared. ${int(d.at_risk)} more parts are at risk.`:`Dead stock: ${int(d.stuck_parts)} part lines did not sell for ${d.settings.slow_months} months or more. ${int(d.at_risk)} more are at risk.`);
+  if(risk)li.push(`Supply: ${int(SP.out)} of ${int(SP.fast)} fast-moving parts are out of stock. ${int(SP.out_not_ordered)} of them ${SP.out_not_ordered===1?'has':'have'} no open order. ${plural(SP.late.lines,'order line')} ${SP.late.lines===1?'is':'are'} late (${peso(SP.late.value)}).`);
+  if(d)li.push(d.has_on_hand?`Dead stock: ${peso(d.stuck_value)} in ${int(d.stuck_parts)} part lines that do not sell. ${peso(d.free_value)} (${plural(d.free_parts,'part')}) can be cleared after a count. ${int(d.at_risk)} more parts are at risk.`:`Dead stock: ${int(d.stuck_parts)} part lines did not sell for ${d.settings.slow_months} months or more. ${int(d.at_risk)} more are at risk.`);
   if(RET&&RET.has_vehicles){const s1=RET.steps.find(x=>x.step===1000);li.push(`Service retention: ${s1?pct(s1.rate)+' of vehicles came back after the 1,000 km check-up. ':''}${int(RET.counts['Late'])} vehicles are late for PMS and ${int(RET.counts['Lost'])} are lost.`)}
   if(VEH)li.push(`From sale to first service: ${pct(VEH.any)} of sold vehicles came to the workshop (lower bound).`);
   if(FCC&&FCC.ok)li.push(`Forecast check (${FCC.months.join(', ')}): the forecast missed ${pct(FCC.error)} of the units sold. ${int(FCC.drift_count)} parts drifted.`);
@@ -819,10 +818,9 @@ function deadSettings(){return group('d_')}
 function renderDead(){
   const d=DEAD;if(!d)return;
   for(const [id,v] of [['deadEmpty',1],['deadView',0]])$(id).hidden=!!v;
-  $('deadDemo').hidden=SOURCE!=='demo';
   const H=d.has_on_hand,st=Object.fromEntries(d.statuses.map(x=>[x.status,x]));
   $('deadHead').textContent=H?`${peso(d.stuck_value)} is in parts that do not sell.`:`${int(d.stuck_parts)} part lines have not sold for ${d.settings.slow_months} months or more.`;
-  $('deadSub').textContent=H?`That is ${pct(d.stuck_value/Math.max(d.total_value,1))} of the stock value. ${peso(d.free_value)} is above the new maximum and can be cleared. ${int(d.at_risk)} more parts are at risk.`
+  $('deadSub').textContent=H?`That is ${pct(d.stuck_value/Math.max(d.total_value,1))} of the stock value. ${peso(d.free_value)} is above the new maximum, in ${plural(d.free_parts,'part')}. ${int(d.at_risk)} more parts are at risk.`
     :`${int(d.at_risk)} more parts are at risk. Load stock on hand (Load data) to see the pesos and the units to clear.`;
   const kp=['Dead','Slow','No sales in data','At risk'].filter(k=>H||k!=='No sales in data').map(k=>{const x=st[k];
     const lab={Dead:`Dead: no sale for ${d.settings.dead_months}+ months`,Slow:`Slow: no sale for ${d.settings.slow_months}–${d.settings.dead_months-1} months`,'No sales in data':'On the shelf, no sale in the data','At risk':'At risk: sales stopped or fall fast'}[k];
@@ -847,9 +845,10 @@ function renderDead(){
   table('deadWays',{columns:['Action','Part lines'].concat(H?['Units above maximum','Value above maximum']:[]),data:d.ways.map(w=>[w.way,w.parts].concat(H?[w.units,w.value]:[]))},(c,v)=>c.startsWith('Value')?peso(v):int(v));
   deadTable('deadTop',d.top,H,true);
   // parts team
-  $('wayCards').innerHTML=d.ways.map(w=>`<div class="card way ${WAYCLS[w.way]??''}"><h3>${esc(w.way)}</h3><div class="n">${int(w.parts)}</div><p>${H&&w.units?`${int(w.units)} units above the maximum, ${peso(w.value)}.`:w.way.startsWith('Keep')?'These parts have no units above the new maximum.':'Part lines.'}</p>${w.parts?`<button type="button" class="btn link" data-way="${esc(w.way)}">Show parts</button>`:''}</div>`).join('')
+  $('wayCards').innerHTML=d.ways.map(w=>`<div class="card way ${WAYCLS[w.way]??''}"><h3>${esc(w.way)}</h3><div class="n">${int(w.parts)}</div><p>${H&&w.units?`${int(w.units)} units above the maximum, ${peso(w.value)}.`:w.way.startsWith('Keep')?'These parts have no units above the new maximum.':'Part lines.'}${w.way.startsWith('Scrap')&&w.unsold?` ${int(w.unsold)} of these parts are here only because they have no sale in the ${d.months} months of data. Count them and confirm before you scrap a part.`:''}</p>${w.way.startsWith('Scrap')&&C?.parts?'<button type="button" class="btn link" data-count>Go to the count sheet</button>':''}${w.parts?`<button type="button" class="btn link" data-way="${esc(w.way)}">Show parts</button>`:''}</div>`).join('')
     +`<div class="card way" ><h3>Watch: at risk</h3><div class="n">${int(d.at_risk)}</div><p>Do not order more until sales come back.</p>${d.at_risk?'<button type="button" class="btn link" data-st="At risk">Show parts</button>':''}</div>`;
   document.querySelectorAll('#wayCards [data-way]').forEach(b=>b.onclick=()=>{$('dStatus').value='All';$('dWay').value=b.dataset.way;loadDead().then(()=>reveal('deadTab'))});
+  document.querySelectorAll('#wayCards [data-count]').forEach(b=>b.onclick=()=>reveal('cntHead'));
   document.querySelectorAll('#wayCards [data-st]').forEach(b=>b.onclick=()=>{$('dStatus').value=b.dataset.st;$('dWay').value='All';loadDead().then(()=>reveal('deadTab'))});
   const keep=(id,opts)=>{const el=$(id),v=el.value;el.innerHTML=['All',...opts].map(o=>`<option>${esc(o)}</option>`).join('');if(['All',...opts].includes(v))el.value=v};
   keep('dWay',d.ways.map(w=>w.way));keep('dGroup',d.material_groups);
@@ -871,7 +870,11 @@ const deadFilter=()=>({status:$('dStatus').value,way:$('dWay').value,group:$('dG
 async function loadDead(){if(!LIVE||!RUN)return;const o=await call('dead_parts',deadFilter(),deadSettings());if(!o)return;
   deadTable('deadTab',o.rows,DEAD?.has_on_hand,false);
   $('deadNote').textContent=o.total>300?`${int(o.total)} parts. The list shows the first 300. The CSV has all of them.`:`${int(o.total)} parts.`}
-async function refreshDead(){if(!LIVE||!RUN)return;const d=await call('dead',deadSettings());if(!d)return;DEAD=d;renderDead();await loadDead()}
+/* The number of parts to clear comes from the dead stock rules on every page. The planner's own list only says which of them to clear first. */
+function renderClear(){const d=DEAD;if(!d?.has_on_hand||!$('clrN'))return;
+  $('clrN').textContent=plural(d.free_parts,'part');
+  $('clrText').textContent=d.free_parts?`${int(d.free_units)} units, ${peso(d.free_value)}, above the new maximum in parts that do not sell. Count the parts and confirm the action first.`:'No dead, slow or unsold part has units above the new maximum.'}
+async function refreshDead(){if(!LIVE||!RUN)return;const d=await call('dead',deadSettings());if(!d)return;DEAD=d;renderDead();renderClear();await loadDead()}
 
 /* ----------- customer retention ----------- */
 let RET=null;
@@ -880,7 +883,6 @@ function retSettings(){return group('r_')}
 function renderRet(){
   const r=RET;if(!r)return;
   $('retEmpty').hidden=true;$('retNoVin').hidden=r.has_vehicles;$('retView').hidden=!r.has_vehicles;if(!r.has_vehicles)return;
-  $('retDemo').hidden=SOURCE!=='demo';
   const fr=r.first_return,s1=r.steps.find(x=>x.step===1000),avg=r.steps.length?r.steps.reduce((a,x)=>a+x.came_back,0)/Math.max(1,r.steps.reduce((a,x)=>a+x.vehicles,0)):NaN;
   $('retHead').textContent=isNaN(avg)?`${int(r.vehicles)} vehicles came to the workshop.`:`${Math.round(avg*10)} of every 10 vehicles come back for the next PMS.`;
   $('retSub').textContent=`${int(r.counts['Late'])} vehicles are late for their PMS and ${int(r.counts['Lost'])} have not come back for ${r.settings.lost_months} months or more. ${int(r.counts['Due soon'])} are due now (last month to next month).`;
@@ -1023,7 +1025,6 @@ function svgPareto(el,c,hasCost){
 function renderMix(){
   const m=MIX;if(!m)return;
   for(const [id,v] of [['mixEmpty',1],['mixView',0]])$(id).hidden=!!v;
-  $('mixDemo').hidden=SOURCE!=='demo';
   const bad=m.flags.reduce((a,f)=>a+f.parts,0),what=m.has_price?'parts sales':'the units sold';
   $('mixHead').textContent=`${int(m.parts_for_80)} parts make 80% of ${what}.`;
   $('mixSub').textContent=`That is ${pct(m.share_for_80)} of the ${int(m.parts)} parts sold from ${m.from} to ${m.to}.${m.has_cost?` Gross margin: ${pct(m.margin)}.`:''}${m.has_cost?` ${int(bad)} parts have a margin problem.`:''}`;
@@ -1094,15 +1095,16 @@ const openFilter=()=>({status:$('oStatus').value,q:$('oQ').value});
 async function refreshSupplyPage(){if(!LIVE)return;SP=SUPPLY?await call('supply_view'):null;const ok=!!SP&&SP.has_orders;$('spEmpty').hidden=ok;$('spView').hidden=!ok;if(!ok)return;renderSupplyPage();await loadOpen()}
 function renderSupplyPage(){const s=SP,risk=s.has_stock&&!!RUN;
   $('riskBox').hidden=!risk;
-  $('spHead').textContent=risk&&!s.at_risk?'No fast-moving part is at risk.':risk?`${plural(s.out,'fast-moving part')} ${s.out===1?'is':'are'} out of stock.${s.out_not_ordered?` Order ${int(s.out_not_ordered)} now.`:''}`:s.has_lead?`${plural(s.late.lines,'order line')} ${s.late.lines===1?'is':'are'} late.`:`${plural(s.late.lines+s.on_time.lines+s.old.lines,'order line')} ${s.late.lines+s.on_time.lines+s.old.lines===1?'is':'are'} open.`;
+  $('spHead').textContent=risk&&!s.at_risk?'No fast-moving part is at risk.':risk?`${plural(s.out,'fast-moving part')} ${s.out===1?'is':'are'} out of stock.${s.out_not_ordered?` Order ${plural(s.out_not_ordered,'part')} now.`:''}`:s.has_lead?`${plural(s.late.lines,'order line')} ${s.late.lines===1?'is':'are'} late.`:`${plural(s.late.lines+s.on_time.lines+s.old.lines,'order line')} ${s.late.lines+s.on_time.lines+s.old.lines===1?'is':'are'} open.`;
   $('spSub').textContent=risk?`${s.out_not_ordered?`${plural(s.out_not_ordered,'part')} without stock ${s.out_not_ordered===1?'has':'have'} no open order. Order these parts first. Then ask`:'Ask'} the supplier about the ${plural(s.late.lines,'late order line')}.`:'Load the sales files and the stock month file to see the parts that can run out.';
   const k=(risk?[['Fast-moving parts out of stock',int(s.out),`Of ${int(s.fast)} fast-moving parts that the plan keeps`,1],['More parts that can run out',int(s.at_risk-s.out),'Before a new order can arrive']]:[])
     .concat([['Late order lines',s.has_lead?int(s.late.lines):'—',s.has_lead?peso(s.late.value):'Needs goods receipts',s.late.lines>0],['Old open order lines',int(s.old.lines),`${peso(s.old.value)}, open more than ${s.stale_days} days`]]);
   $('spKpis').innerHTML=k.map(([l,v,t,w])=>`<div class="kpi${w?' warn':''}"><span>${esc(l)}</span><b>${esc(v)}</b><i>${esc(t)}</i></div>`).join('');
   $('spBasis').textContent=`Days are counted to ${s.as_of}, the last day in the files. The stock is from the day of the stock file, which can be a different day.`;
-  $('riskSub').textContent='Fast-moving parts sold in half of the months or more. The list shows those with no stock, or with less stock than the sales before a new order can arrive. The parts with the largest monthly cost of sales are first.';
+  $('riskSub').textContent='Fast-moving parts sold in half of the months or more. The list shows those with no stock, or with less stock than the sales before a new order can arrive. The parts with the largest monthly cost of sales are first. Select a part to see its details.';
   const t=s.risk,c=x=>t.columns.indexOf(x);
-  $('riskTab').innerHTML=`<thead><tr>${['Part number','Name','Status','On hand','On order','Order now','Forecast / month','Days of stock','Delivery days'].map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.data.map(r=>`<tr><td style="white-space:nowrap">${esc(r[0])}</td><td>${esc(r[c('description')])}</td><td><span class="tag ${r[c('status')]==='Out of stock'?'stop':'risk'}">${esc(r[c('status')])}</span></td><td class="n">${int(r[c('on_hand')])}</td><td class="n">${int(r[c('on_order')])}${r[c('late_lines')]?' (late)':''}</td><td class="n"><b>${int(r[c('order_qty')])}</b></td><td class="n">${(r[c('per_month')]??0).toFixed(1)}</td><td class="n">${(r[c('days_left')]??0).toFixed(0)}</td><td class="n">${r[c('delivery_days')]==null?'—':int(r[c('delivery_days')])}</td></tr>`).join('')||'<tr><td colspan="9">No fast-moving part is at risk.</td></tr>'}</tbody>`;
+  $('riskTab').innerHTML=`<thead><tr>${['Part number','Name','Status','On hand','On order','Order now','Forecast / month','Days of stock','Delivery days'].map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.data.map(r=>`<tr class="click" data-m="${esc(r[0])}"><td style="white-space:nowrap"><button type="button" class="rowbtn">${esc(r[0])}</button></td><td>${esc(r[c('description')])}</td><td><span class="tag ${r[c('status')]==='Out of stock'?'stop':'risk'}">${esc(r[c('status')])}</span></td><td class="n">${int(r[c('on_hand')])}</td><td class="n">${int(r[c('on_order')])}${r[c('late_lines')]?' (late)':''}</td><td class="n"><b>${int(r[c('order_qty')])}</b></td><td class="n">${(r[c('per_month')]??0).toFixed(1)}</td><td class="n">${(r[c('days_left')]??0).toFixed(0)}</td><td class="n">${r[c('delivery_days')]==null?'—':int(r[c('delivery_days')])}</td></tr>`).join('')||'<tr><td colspan="9">No fast-moving part is at risk.</td></tr>'}</tbody>`;
+  openRows('riskTab');
   $('openSub').textContent=(s.has_lead?'Late: the line is open for more days than 9 of 10 order lines need. Ask the supplier for a date. ':'')+`Old: open for more than ${s.stale_days} days. The plan does not count these units. Ask the supplier, or close the line in SAP.`}
 async function loadOpen(){if(!LIVE||!SP?.has_orders)return;const o=await call('open_orders',openFilter());if(!o)return;
   const t=o.rows,c=x=>t.columns.indexOf(x),tag={Late:'stop',Old:'nosale','On time':'same'};
@@ -1134,19 +1136,19 @@ function renderParts(o){
   const hasStock=c('on_hand')>=0;
   /* The action comes first: what to do and how many, then the levels behind it. */
   const n=(k,x)=>`<td class="n${x||''}">${int(k)}</td>`;
-  const head=['Part number','Name','Decision'].concat(hasStock?['Order now','Clear out','On hand']:['Now'],['New maximum','Forecast / month','Ready when asked','Group']);
+  const head=['Part number','Name','Decision'].concat(hasStock?['Order now','Clear first','On hand']:['Now'],['New maximum','Forecast / month','Ready when asked','Group']);
   $('partsTab').innerHTML=`<thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.data.map(r=>`<tr class="click" data-m="${esc(r[0])}">
     <td style="white-space:nowrap"><button type="button" class="rowbtn">${esc(r[0])}</button></td><td>${esc(r[c('description')])}</td><td><span class="tag ${TAG[r[c('action')]]}">${esc(r[c('action')])}</span></td>
     ${hasStock?`<td class="n"><b>${int(r[c('order_qty')])}</b></td>${n(r[c('dispose_qty')])}${n(r[c('on_hand')])}`:n(r[c('current_level')])}
     <td class="n"><b>${int(r[c('S')])}</b></td><td class="n xs">${(r[c('mu')]??0).toFixed(1)}</td><td class="n xs">${pct(r[c('fill_rate')])}</td><td class="xs">${esc(r[c('group_name')])}</td></tr>`).join('')}</tbody>`;
   $('partsNote').textContent=o.total>300?`${int(o.total)} parts. The list shows the 300 parts with the largest change. Use the search to find other parts.`:`${plural(o.total,'part')}.`;
-  document.querySelectorAll('#partsTab tr.click').forEach(tr=>{tr.onclick=()=>showPart(tr.dataset.m)});
+  openRows('partsTab');
 }
 function renderPart(d){
   const r=d.rec||{};
   $('detail').innerHTML=`<h2 id="partHead" tabindex="-1">${esc(d.material)}</h2><p style="margin:2px 0 10px">${esc(d.desc)} · ${esc(d.group)}</p>
     ${r.action?`<p><span class="tag ${TAG[r.action]}">${esc(r.action)}</span></p><p style="font-size:17px;margin:8px 0"><b>New maximum: ${int(r.S)} units.</b> Now: ${int(r.current_level)}.</p>
-    ${r.order_qty!=null?`<p>On hand: ${int(r.on_hand)}. Order now: <b>${int(r.order_qty)}</b>. Clear out: ${int(r.dispose_qty)}.</p>`:''}
+    ${r.order_qty!=null?`<p>On hand: ${int(r.on_hand)}. Order now: <b>${int(r.order_qty)}</b>. Clear first: ${int(r.dispose_qty)}.</p>`:''}
     <p>${esc(r.reason)}</p><p class="note">Ready when a customer asks: ${pct(r.fill_rate)}.</p>`:'<p class="note">This part is not in the plan. It did not sell in the planning period.</p>'}
     <div class="fig" id="figPart" style="min-height:220px"></div><p class="note">Grey bars: units sold each month. Red line: forecast (${esc(d.method)}).</p>`;
   svgHistory('figPart',d);
@@ -1161,7 +1163,7 @@ function renderReady(caps,src){
     [caps.optimisation,'Calculate stock levels','' ],
     [caps.has_cost,'Use real part costs',caps.has_cost?'':'No cost column. All parts use the same cost.'],
     [caps.has_customer,'Weight fleet customers',caps.has_customer?'':'No customer column.'],
-    [!!RUN?.has_stock,'Order list and clear-out list',RUN?.has_stock?'':'Load stock on hand.'],
+    [!!RUN?.has_stock,'Order list and stock to clear',RUN?.has_stock?'':'Load stock on hand.'],
     [!!SUPPLY?.open,'Count the units on order',SUPPLY?.open?(SUPPLY.has_stock?'':'Also needs the stock month file.'):'Load purchase orders (optional).'],
     [caps.months>=6,'Find slow and dead stock',caps.months>12?'':caps.months>=6?'Dead stock needs more than 12 months.':'Needs 6 months or more.'],
     [!!RUN?.has_stock,'Pesos in dead stock',RUN?.has_stock?'':'Load stock on hand.'],
@@ -1211,23 +1213,27 @@ function settings(){const o={...group('m_'),...group('pct_',100)};
 /* 0.25 months in the settings means one week. */
 const everyText=m=>m===0.25?'week':m===0.5?'2 weeks':m===1?'month':`${m} months`;
 async function runAll(){const r=await call('run',settings());if(!r)return false;if(r.error){fault(r.error);return false}
-  renderRun(r);await renderCases();wiReset();renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();await refreshPms();await refreshVeh();await refreshMix();await refreshFlags();OV=await call('overview');renderOverview();
-  $('fcEmpty').hidden=true;$('fcView').hidden=false;fcRefreshNote();if(!FCLAST)await fcRun(null,+$('fcH').value);await fcAutoSave();await loadParts();await refreshSupplyPage();ANALYST=false;return true}
+  renderRun(r);await renderCases();wiReset();renderReady(window.CAPS||{},'');await refreshDead();await refreshRet();await refreshPms();await refreshVeh();await refreshMix();await refreshFlags();await refreshSupplyPage();OV=await call('overview');renderOverview();
+  $('fcEmpty').hidden=true;$('fcView').hidden=false;fcRefreshNote();if(!FCLAST)await fcRun(null,+$('fcH').value);await fcAutoSave();await loadParts();ANALYST=false;return true}
 async function loadParts(){
   const f={action:$('fAction').value,group:$('fGroup').value,q:$('fQ').value,list:$('fList').value};
   if(!LIVE||!RUN)return;
   const o=await call('parts',f);if(o)renderParts(o)}
-/* The part detail opens over the list. The dialog keeps the keyboard inside, closes with Escape, and Close returns to the same row. */
-const partRows=()=>[...document.querySelectorAll('#partsTab tr.click')];
+/* The part detail opens over the list. The dialog keeps the keyboard inside, closes with Escape, and Close returns to the same row.
+   To open it from another list, give its rows class "click" and data-m, put the part number in a .rowbtn, and call openRows(id). */
+let PANEL_LIST='partsTab';
+const partRows=()=>[...$(PANEL_LIST).querySelectorAll('tr.click')];
+const openRows=id=>$(id).querySelectorAll('tr.click').forEach(tr=>{tr.onclick=()=>{PANEL_LIST=id;showPart(tr.dataset.m)}});
 async function showPart(m){if(!LIVE)return;const d=await call('part',m);if(!d)return;
-  const rows=partRows(),i=rows.findIndex(t=>t.dataset.m===m);rows.forEach((t,k)=>{t.classList.toggle('sel',k===i);t.querySelector('button').toggleAttribute('aria-current',k===i)});
+  document.querySelectorAll('tr.sel').forEach(t=>{t.classList.remove('sel');t.querySelector('button').removeAttribute('aria-current')});
+  const rows=partRows(),i=rows.findIndex(t=>t.dataset.m===m);if(i>=0){rows[i].classList.add('sel');rows[i].querySelector('button').setAttribute('aria-current','true')}
   $('partPrev').disabled=i<=0;$('partNext').disabled=i<0||i>=rows.length-1;
   if(!$('panel').open)$('panel').showModal();
   renderPart(d);$('panel').scrollTop=0;$('partHead').focus()}
 const stepPart=k=>{const rows=partRows(),i=rows.findIndex(t=>t.classList.contains('sel'));if(rows[i+k])showPart(rows[i+k].dataset.m)};
 $('partPrev').onclick=()=>stepPart(-1);$('partNext').onclick=()=>stepPart(1);$('partClose').onclick=()=>$('panel').close();
 $('panel').onclick=e=>{if(e.target===$('panel'))$('panel').close()};
-$('panel').onclose=()=>document.querySelector('#partsTab tr.sel button')?.focus();
+$('panel').onclose=()=>partRows().find(t=>t.classList.contains('sel'))?.querySelector('button').focus();
 let ANALYST=true;
 async function renderHow(run){
   if(!LIVE||!RUN)return;const a=await call('analyst',{run});if(!a)return;
@@ -1407,7 +1413,7 @@ const take=e=>{const f=[...e.target.files];e.target.value='';return f};
 $('fileSales').onchange=e=>loadSales(take(e));
 $('fileStock').onchange=e=>loadSupply(take(e));
 $('supClear').onclick=async()=>{const had=!!(RUN?.has_stock||RUN?.lead);if(!(await call('clear_supply')))return;await dropSupply();renderSupply(null);
-  if(had&&window.CAPS){await runAll();renderReady(window.CAPS)}else await refreshDead();await refreshSupplyPage();loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('fileStock').focus()};
+  if(had&&window.CAPS){await runAll();renderReady(window.CAPS)}else{await refreshDead();await refreshSupplyPage();renderOverview()}loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('fileStock').focus()};
 for(const [z,inp] of [['dropSales','fileSales'],['dropStock','fileStock'],['dropVeh','fileVeh']]){const d=$(z);
   d.ondragover=e=>{e.preventDefault();d.classList.add('hot')};d.ondragleave=()=>d.classList.remove('hot');
   d.ondrop=e=>{e.preventDefault();d.classList.remove('hot');if(inp==='fileSales')loadSales([...e.dataTransfer.files]);else if(inp==='fileVeh')loadVeh([...e.dataTransfer.files]);else loadSupply([...e.dataTransfer.files])}}

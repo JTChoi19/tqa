@@ -116,6 +116,8 @@ assert.ok((new Engine(highs).loadSupply([sales]) as any).error);
   assert.match(row('FRESH').suggested_action, /^Return/); assert.match(row('NEVER').suggested_action, /^Scrap/);
   assert.deepEqual([row('NEVER').description, row('NEVER').material_group], ['NEVER name', 'General']);
   assert.deepEqual(d.recent, { parts: 1, units: 3, value: 60 });
+  const clr = all.rows.data.map(x => row(x[0] as string)).filter(r => r.status !== 'At risk' && r.units_above_maximum > 0); // the number to clear on every page
+  assert.ok(clr.length); assert.deepEqual([d.free_parts, d.free_units], [clr.length, clr.reduce((n, r) => n + r.units_above_maximum, 0)]);
   assert.deepEqual([e.deadParts({ receipt: 'Recent' }).total, e.deadParts({ receipt: 'None' }).total], [1, 1]);
   assert.deepEqual(e.countCsv({}).trim().split('\n').slice(1).map(l => l.split(',')[1]), ['NEVER', 'OLD', 'FRESH']);
   assert.equal(e.countCsv({ count_parts: 1 }).trim().split('\n').length, 2);
