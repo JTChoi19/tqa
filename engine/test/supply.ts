@@ -1,4 +1,5 @@
 // Checks for the orders, receipts and stock files. usage: npm run supplycheck   (it uses only the fake demo data)
+import { reviewText } from '../src/recommend';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import loadHighs from 'highs';
@@ -286,4 +287,13 @@ console.log('supply checks passed.', JSON.stringify(r.supply.open), r.supply.not
   }
   const [cut] = e.whatIf({ request_value: 20000, review_period: 0.25 }, [{ budget: mid.r.headline.value_rec / 2 }]);
   assert.ok(cut.headline.value_rec <= mid.r.headline.value_rec / 2 + 1e-6 && cut.headline.ready_rec < mid.r.headline.ready_rec);
+}
+// a daily check needs less stock than a weekly check, and the rules say "day"
+{
+  const e: any = new Engine(highs); e.loadTables([sales, ...sup]);
+  const day = 12 / 365.25, daily = e.run({ request_value: 20000, review_period: day });
+  assert.ok(daily.rules.every((g: any) => g.rule.includes('every day.') || g.rule.startsWith('Do not keep')));
+  const [week, month] = e.whatIf({ request_value: 20000 }, [{ review_period: 7 * day }, { review_period: 1 }]);
+  assert.ok(daily.headline.value_rec < week.headline.value_rec && week.headline.value_rec < month.headline.value_rec);
+  assert.deepEqual([1, 7, 10].map(d => reviewText(d * day)).concat([0.25, 0.5, 1, 2].map(reviewText)), ['day', 'week', '10 days', 'week', '2 weeks', '1 month', '2 months']);
 }
