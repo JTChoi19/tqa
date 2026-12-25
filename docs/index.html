@@ -128,7 +128,7 @@ code{font-size:13px;background:var(--band);padding:1px 5px}
 body:has(dialog[open]){overflow:hidden}
 .band.small{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center}.band.small p{flex:1 1 420px;margin:0}
 .total{position:sticky;bottom:0;z-index:4;background:var(--bg);border-top:2px solid var(--ink);padding:12px 0;margin-top:20px;display:flex;flex-wrap:wrap;gap:8px 48px;align-items:center}
-.total span,.total i{display:block;font-style:normal;font-size:14px;color:var(--mut)}.total b{display:block;font-size:24px;font-weight:600;line-height:1.2}.total .btn{margin-left:auto}
+.total span,.total i{display:block;font-style:normal;font-size:14px;color:var(--mut)}.total b{display:block;font-size:24px;font-weight:600;line-height:1.2}.total>.btn,.total .next{margin-left:auto}.total .next{text-align:end}
 .grp{border-top:1px solid var(--ink);padding:20px 0}.grp .top3{display:grid;grid-template-columns:minmax(0,1fr) 170px 250px;gap:12px 32px;align-items:start}.grp h2,.hold h2{font-size:20px;margin:0 0 4px}.grp p{margin:4px 0;max-width:70ch}
 .grp .amt b{display:block;font-size:28px;font-weight:600;line-height:1.2}.grp .act{display:grid;gap:10px}.grp .act .btn{width:100%}.grp .more{margin-top:8px}.grp .gnew{font-weight:600}
 .hold{border-top:1px solid var(--ink);padding:20px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px 32px;align-items:end}.hold>p,.hold>details{grid-column:1/-1;margin:0}.hold>p:empty{display:none}.hold textarea{width:100%;resize:vertical;font:inherit;border:1px solid #767676;border-radius:0;background:var(--bg);color:var(--ink);padding:8px 10px}#groups{margin-top:28px}.grp .held{background:var(--ink);color:#fff}
@@ -200,7 +200,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <h2 class="sec">Set how much money to keep in parts</h2>
   <p class="lab" id="lvLab">The most stock value to keep, to serve one more customer request each month</p>
   <div class="pick" id="lvPick" role="group" aria-labelledby="lvLab"></div>
-  <div class="band" id="mnBox" role="status"><span>Average stock value</span><b id="mnValue"></b><i id="mnLines"></i><i id="mnNow"></i></div>
+  <div class="band" id="mnBox" role="status"><span>Average stock value in the plan</span><b id="mnValue"></b><i id="mnLines"></i><i id="mnOver"></i><i id="mnNow"></i></div>
   <p class="note" id="mnNote"></p>
   <div class="row"><button type="button" class="btn" id="mnUse">Use this in the plan</button><span class="note" id="mnUsed"></span></div>
   <p class="sub" id="ovOrder" hidden></p>
@@ -241,9 +241,9 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <section id="count" hidden>
   <div class="hero"><h1 id="cntHead">Count</h1><p id="cntSub"></p></div>
   <div id="cntView" hidden>
-    <div class="row" style="margin-top:20px"><button type="button" class="btn sec" id="cntPrint">Print this list for the shelf</button><span class="note">The print does not show the SAP number, so the count is independent.</span></div>
+    <div class="row" style="margin-top:20px"><button type="button" class="btn sec" id="cntPrint">Print this list for the shelf</button><span class="note">The SAP number shows only after you enter a count, so the count is independent. The print does not show it.</span></div>
     <div class="scroll"><table class="stack" id="cntTab"></table></div>
-    <div class="total"><div><span>Counted in this list</span><b id="cntDone"></b></div><div><span>Different from SAP</span><b id="cntDiff"></b></div><button type="button" class="btn" id="cntNext"></button></div>
+    <div class="total"><div><span>Counted in this list</span><b id="cntDone"></b></div><div><span>Different from SAP</span><b id="cntDiff"></b></div><div class="next"><button type="button" class="btn" id="cntNext"></button><i id="cntSkip">Skipped parts come back another day.</i></div></div>
     <p class="vh" id="cntSay" role="status"></p>
     <h2 class="sec">All counts</h2>
     <p class="sub" id="cntAll"></p>
@@ -256,6 +256,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <div id="spEmpty"><h1 class="pg">Order</h1><div class="msg info">This page needs your sales files and the stock month file. Purchase orders and goods receipts make it complete. <a href="#load">Load the files</a>, or try the demo data there.</div></div>
   <div id="spView" hidden>
   <div class="hero"><h1 id="spHead">Order</h1><p id="spSub"></p></div>
+  <div class="msg" id="lateBox" hidden><b id="lateHead"></b> <span id="lateText"></span> <button type="button" class="rowbtn" id="lateGo">Show the late orders</button></div>
   <div id="buyBox">
     <div class="row" id="buyBtns"><button type="button" class="btn" id="dlBuy" hidden>Download the order list (CSV)</button><button type="button" class="btn sec" id="copyBuy">Copy part numbers and quantities</button><span class="note" id="buyNote" role="status"></span></div>
     <p class="note" id="spBasis"></p>
@@ -341,7 +342,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <li><b>Clear page.</b> The groups use the months since the last sale or the last receipt, whichever is the more recent: 24 or more, 12 to 23, and less than 12. A part that the plan still keeps is in the last group. "Sold later" is a test on two past dates, 4 and 10 months before the last sales month. The stock on a past date is the stock now, plus the sales after that date, minus the receipts after that date. Thus the result is an estimate.</li>
     <li><b>Order page.</b> A part is fast-moving when it sold in half of the months or more. A part with use in half of the last 6 months of the stock file is also fast-moving when the sales files show less than half of that use. A part is in the list when it has no stock, or less stock than the use during the delivery time, and the open orders are not enough. The quantity brings the part to the new maximum. Without a stock plan for the part, the quantity is the average use during the delivery time and the time between stock checks. The page cuts a quantity of 10 units or more to 2 months of use, because TMP can reject a larger one. The user can undo this. A part is possibly bought for each job when 7 of 10 sale lines or more come 3 days or less after a delivery. An order line is late when it is open for more days than 9 of 10 order lines need, and old after 90 days.</li>
     <li><b>Start to stock.</b> These are the other parts that the plan keeps, when the stock file shows no unit on the shelf. With a budget, the planner sorts them by the sale lines in the last 12 months for each peso, without body repair jobs. It adds the parts from the top. When a part costs more than the rest of the budget, it tries the next part.</li>
-    <li><b>Count page.</b> Each list has up to five parts from the order list that SAP shows as empty, the largest order cost first. The other parts are the parts on the Clear page, the largest stock value first. When one group is finished, the other group fills the list. A count is valid until SAP shows a different number of units, unless that number is the counted number.</li>
+    <li><b>Count page.</b> Each list has up to five parts from the order list that SAP shows as empty, the largest order cost first. The other parts are the parts on the Clear page, the largest stock value first. When one group is finished, the other group fills the list. The SAP number shows only after a count is entered. Skipped parts go to the end of the list until the next day. A count is valid until SAP shows a different number of units, unless that number is the counted number.</li>
   </ol>
   <div class="msg" id="howEmpty"><a href="#load">Load your files</a> to see the test results and the part groups.</div>
   <div id="howView" hidden>
@@ -521,14 +522,17 @@ function recordProgress(){if(SOURCE==='demo'||!SUPPLY?.stock?.month||!DEAD?.has_
 const after=(nm,v)=>({left:Math.max(nm.value-v,0),share:nm.total-v>0?Math.max(nm.value-v,0)/(nm.total-v):0});
 /* The groups that the planner suggests to clear, without the parts held back. */
 const toApprove=()=>[1,2].filter(g=>free(g).length);
+/* The suggested groups that still need an approval. A group that the user decided to keep needs none. */
+const toFinish=()=>toApprove().filter(g=>action(g)!==KEEP&&waiting(g).length);
 function approvalText(nm){const g=toApprove();if(!g.length)return 'There is no old stock to clear now.';
-  const x=after(nm,worth(g.flatMap(free))),on=g.every(k=>!waiting(k).length&&action(k)!==KEEP),n=['One approval','Two approvals'][g.length-1];
-  return on?`Your approvals bring it to ${p1(x.share)}, when the parts are off the shelf.`:`${n} can bring it to ${p1(x.share)}.`}
+  const on=CLEAR.filter(clears),open=toFinish(),now=p1(after(nm,worth(on)).share),end=p1(after(nm,worth(on.concat(open.flatMap(waiting)))).share);
+  if(!open.length)return on.length?`Your approvals bring it to ${now}, when the parts are off the shelf.`:'You decided to keep the old stock for now.';
+  return on.length?`Your approvals bring it to ${now}. ${open.length>1?'Two more approvals':'One more approval'} can bring it to ${end}.`:`${open.length>1?'Two approvals':'One approval'} can bring it to ${end}.`}
 /* One bar for each stock file, then the share after the approvals. The dashed line is the limit. */
-function renderBars(nm){const l=progress(),g=toApprove(),on=CLEAR.filter(clears),rows=l.slice(-MONTHS_SHOWN).map(x=>[mon(x.m),{left:x.value,share:x.total?x.value/x.total:0}]);
+function renderBars(nm){const l=progress(),g=toFinish(),on=CLEAR.filter(clears),rows=l.slice(-MONTHS_SHOWN).map(x=>[mon(x.m),{left:x.value,share:x.total?x.value/x.total:0}]);
   if(!rows.length)rows.push(['Today',after(nm,0)]);
   if(on.length)rows.push([`After your approvals (${plural(on.length,'part')})`,after(nm,worth(on))]);
-  else if(g.length)rows.push([g.length>1?'If you approve two groups':'If you approve one group',after(nm,worth(g.flatMap(free)))]);
+  if(g.length)rows.push([on.length?g.length>1?'If you approve two more groups':'If you approve one more group':g.length>1?'If you approve two groups':'If you approve one group',after(nm,worth(on.concat(g.flatMap(waiting))))]);
   $('ovBars').innerHTML=rows.map(([t,x])=>`<li><span>${esc(t)}</span><div class="track" aria-hidden="true"><div style="width:${(100*x.share).toFixed(1)}%"${x.share>limit()/100?' class="over"':''}></div><s style="left:${limit()}%"></s></div><b>${p1(x.share)}</b><i>${peso(x.left)}</i></li>`).join('');
   const a=l[0],b=l[l.length-1];
   $('ovLimit').innerHTML=`${l.length>1?`From ${esc(mon(a.m))} to ${esc(mon(b.m))}, the stock that does not move went ${b.value<=a.value?'down':'up'} by ${peso(Math.abs(b.value-a.value))}. `:''}Dashed line: the ${limit()}% limit. Red: more than the limit. If TQA agrees on a different limit, change it in <a href="#settings">Settings</a>.`;
@@ -542,15 +546,17 @@ async function renderMoney(){if(!RUN)return;const own=+applied('m_request_value'
   if(MONEY.run!==RUN){MONEY={run:RUN};PICK={level:own}}
   const run=RUN,levels=[...new Set([own,...LEVELS])].sort((a,b)=>a-b),h=RUN.headline;
   $('lvPick').innerHTML=levels.map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===PICK.level}">₱${int(v)}</button>`).join('');
-  if(!MONEY.plans){$('mnValue').textContent='…';$('mnLines').textContent='The planner compares the choices.';$('mnNow').textContent='';$('mnNote').textContent='';$('mnUse').hidden=true;$('mnUsed').textContent='';
+  if(!MONEY.plans){$('mnValue').textContent='…';$('mnLines').textContent='The planner compares the choices.';$('mnOver').textContent=$('mnNow').textContent='';$('mnNote').textContent='';$('mnUse').hidden=true;$('mnUsed').textContent='';
     MONEY.plans=ask('what_if',[settings(),levels.map(v=>({request_value:v}))])}
   let r=null;try{r=await MONEY.plans}catch(e){fault(e)}
   if(run!==RUN)return;
   const x=r&&!r.error&&r[levels.indexOf(PICK.level)],used=PICK.level===own;
   if(!x||x.error){$('mnValue').textContent='—';$('mnLines').textContent='There is no plan for this choice.';return}
   $('mnValue').textContent=peso(x.headline.value_rec);$('mnLines').textContent=`${plural(x.headline.lines_rec,'part line')} on the shelf. ${pct(x.headline.ready_rec)} of customer requests are ready (model estimate).`;
-  $('mnNow').textContent=`Now: ${peso(h.value_now)} in ${plural(h.lines_now,'part line')}. ${pct(h.ready_now)} of requests are ready.`;
-  $('mnNote').textContent='A higher amount keeps more parts, and serves more requests. In tests on past months, fewer requests were ready than the model estimates, so do not use the percentage as a promise. The stock value does not include the old stock that TQA still has.';
+  /* The plan does not include the units above the new maximum, but the stock now does. The total makes the two figures comparable. */
+  const over=RUN.has_stock?x.headline.value_over:0;$('mnOver').textContent=over>0?`TQA also has ${peso(over)} of old and extra stock that is not in the plan. Until it is cleared, the total is about ${peso(x.headline.value_rec+over)}.`:'';
+  $('mnNow').textContent=`Now: ${peso(h.value_now)} in ${plural(h.lines_now,'part line')}${over>0?', with the old and extra stock':''}. ${pct(h.ready_now)} of requests are ready.`;
+  $('mnNote').textContent='A higher amount keeps more parts, and serves more requests. In tests on past months, fewer requests were ready than the model estimates, so do not use the percentage as a promise.';
   $('mnUse').hidden=used;$('mnUsed').textContent=used?'The plan and the order list use this choice.':'This changes the plan and the order list.'}
 const pick=(id,key)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;PICK[key]=+b.dataset.v;renderMoney();$(id).querySelector('[aria-pressed=true]')?.focus()};
 function renderOld(){const o=OLD,later=laterRange(1);$('olLater').hidden=!later;$('olLater').textContent=later&&`Of 100 parts with no movement for about 2 years, ${later} sold again in the next ${laterMonths()} months.`;$('olText').hidden=$('olNote').hidden=!o;
@@ -568,18 +574,20 @@ function renderDead(){
     $('deadSub').innerHTML='To decide what to clear, <a href="#load">load the stock month file</a>. It gives the units and the value on the shelf.';return}
 }
 /* ----- count ----- */
-/* COUNTS: done = part number -> {n: units counted, sap: units in SAP at that time, at: day}, list = the parts to count now.
+/* COUNTS: done = part number -> {n: units counted, sap: units in SAP at that time, at: day}, list = the parts to count now,
+   skip = {at: day, m: the parts that the user skipped on that day}. Skipped parts go to the end until the next day.
    A list has first a few parts to order that SAP shows as empty, then the dead stock with the largest value. */
 const EMPTY_FIRST=5;
 let COUNTS={done:{},list:[]};
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 /* All parts to count, in order of value for each reason. */
-function toCount(){const order=(LISTS.order?.rows||[]).filter(r=>r.on_hand<=0).map(r=>({m:r.material,name:r.description,sap:r.on_hand,cost:r.unit_cost,why:'To order. SAP shows none.'}));
+function toCount(){const order=(LISTS.order?.rows||[]).filter(r=>r.on_hand<=0).map(r=>({m:r.material,name:r.description,sap:r.on_hand,cost:r.unit_cost,why:'On the order list'}));
   return {order,clear:CLEAR.filter(r=>r.hand>0).map(r=>({m:r.m,name:r.name,sap:r.hand,cost:r.cost,value:r.value,why:'Does not sell'}))}}
 /* A count stays correct while SAP shows the same number as then, or shows the counted number after a correction. */
 const countOf=r=>{const c=COUNTS.done[r.m];return c&&(c.sap===r.sap||c.n===r.sap)?c:null};
-function newList(){const {order,clear}=toCount(),open=a=>a.filter(r=>!countOf(r)),per=+applied('n_per_day'),o=open(order),c=open(clear);
-  const first=o.slice(0,Math.max(EMPTY_FIRST,per-c.length)),l=[...first,...c].slice(0,per);COUNTS.list=l.map(r=>r.m)}
+function newList(){const {order,clear}=toCount(),per=+applied('n_per_day'),late=new Set(COUNTS.skip?.at===today()?COUNTS.skip.m:[]);
+  const split=a=>{const l=a.filter(r=>!countOf(r));return [l.filter(r=>!late.has(r.m)),l.filter(r=>late.has(r.m))]},[o,oSkip]=split(order),[c,cSkip]=split(clear);
+  const n=Math.max(EMPTY_FIRST,per-c.length);COUNTS.list=[...o.slice(0,n),...c,...o.slice(n),...oSkip,...cSkip].slice(0,per).map(r=>r.m)}
 const countRows=()=>{const {order,clear}=toCount(),all=new Map([...order,...clear].map(r=>[r.m,r]));return COUNTS.list.map(m=>all.get(m)).filter(Boolean)};
 const diffText=(n,sap)=>n===sap?'Matches SAP':`${int(Math.abs(n-sap))} ${n>sap?'more':'less'} than SAP`;
 function renderCount(){const H=RUN&&DEAD?.has_on_hand;$('cntView').hidden=!H;
@@ -590,15 +598,19 @@ function renderCount(){const H=RUN&&DEAD?.has_on_hand;$('cntView').hidden=!H;
   const {order,clear}=toCount(),val=a=>a.reduce((x,r)=>x+(r.value||0),0),dead=rows.filter(r=>r.value!=null),empty=rows.length-dead.length,per=+applied('n_per_day'),left=clear.filter(r=>!countOf(r)).length+order.filter(r=>!countOf(r)).length;
   $('cntView').hidden=!rows.length;
   $('cntHead').textContent=rows.length?`Count ${plural(rows.length,'part')} today.`:'There is no part to count.';
-  $('cntSub').textContent=rows.length?[empty?`${int(empty)} ${empty===1?'is':'are'} on the order list, but SAP shows none on the shelf. Check before you order.`:'',dead.length?`${int(dead.length)} ${dead.length===1?'does':'do'} not sell and ${dead.length===1?'holds':'hold'} ${peso(val(dead))}. Correct SAP if the number is different.`:''].filter(Boolean).join(' '):left?'':'All parts are counted.';
-  $('cntTab').innerHTML=`<thead><tr>${['Part number','Name','Why','SAP says','You counted','Result'].map((h,i)=>`<th scope="col"${i===3?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>{const c=countOf(r),m=esc(r.m);
-    return `<tr data-m="${m}"><td style="white-space:nowrap"><b>${m}</b></td><td>${esc(r.name)}</td><td>${r.why}</td><td class="n">${int(r.sap)}</td><td><input type="text" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Units counted of ${m}" value="${c?c.n:''}"></td><td class="res">${countCell(r,c)}</td></tr>`}).join('')}</tbody>`;
-  $('cntNext').textContent=`Show the next ${int(per)} parts`;countSums()}
+  $('cntSub').textContent=rows.length?[empty?`${int(empty)} ${empty===1?'is':'are'} on the order list. Count ${empty===1?'it':'them'} before you order.`:'',dead.length?`${int(dead.length)} ${dead.length===1?'does':'do'} not sell and ${dead.length===1?'holds':'hold'} ${peso(val(dead))}. Correct SAP if the number is different.`:''].filter(Boolean).join(' '):left?'':'All parts are counted.';
+  $('cntTab').innerHTML=`<thead><tr>${['Part number','Name','Why','You counted','SAP says','Result'].map((h,i)=>`<th scope="col"${i===4?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>{const c=countOf(r),m=esc(r.m);
+    return `<tr data-m="${m}"><td style="white-space:nowrap"><b>${m}</b></td><td>${esc(r.name)}</td><td>${r.why}</td><td><input type="text" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Units counted of ${m}" value="${c?c.n:''}"></td><td class="n sap">${sapCell(r,c)}</td><td class="res">${countCell(r,c)}</td></tr>`}).join('')}</tbody>`;
+  countSums()}
+/* The SAP number shows only after the count, so that it does not change what the person writes. */
+const sapCell=(r,c)=>c?int(r.sap):'Count first';
 const countCell=(r,c)=>!c?'Not counted':c.n===r.sap?'Matches SAP':`<b class="off">${diffText(c.n,r.sap)}</b>`;
 function countSums(){const rows=countRows(),done=rows.filter(countOf),{order,clear}=toCount(),all=[...order,...clear],ok=all.filter(countOf),off=ok.filter(r=>countOf(r).n!==r.sap),val=a=>a.reduce((x,r)=>x+(r.value||0),0),total=val(clear);
   $('cntDone').textContent=`${int(done.length)} of ${int(rows.length)}`;$('cntDiff').textContent=int(done.filter(r=>countOf(r).n!==r.sap).length);
-  $('cntNext').hidden=!all.some(r=>!countOf(r)&&!COUNTS.list.includes(r.m));
-  const per=+applied('n_per_day'),ten=clear.slice(0,10*(per-Math.min(EMPTY_FIRST,order.length)));
+  const per=+applied('n_per_day'),left=rows.length-done.length,more=all.filter(r=>!countOf(r)&&!COUNTS.list.includes(r.m)).length;
+  $('cntNext').hidden=!more;$('cntNext').classList.toggle('sec',left>0);
+  $('cntNext').textContent=`${left?`Skip ${plural(left,'part')} and show`:'Show'} ${int(Math.min(per,left?more:per))} more`;$('cntSkip').hidden=!left||!more;
+  const ten=clear.slice(0,10*(per-Math.min(EMPTY_FIRST,order.length)));
   $('cntAll').textContent=ok.length?`${int(ok.length)} of ${plural(all.length,'part')} counted. ${int(off.length)} ${off.length===1?'is':'are'} different from SAP. The counted parts hold ${pct(val(ok)/Math.max(total,1))} of the stock value that management must decide on. Correct SAP with the download.`
     :`There are ${plural(all.length,'part')} to count. The most important are first: about ten days of counting cover ${pct(val(ten)/Math.max(total,1))} of the stock value that management must decide on.`;
   $('cntKeep').innerHTML=SOURCE==='demo'?'Counts on the demo data are not kept.':$('keep').checked?'This browser keeps your counts.':'Your counts stay until you close or reload the page. To keep them, select "Remember my files and settings" on the <a href="#load">Files</a> page.'}
@@ -606,10 +618,13 @@ function counted(){countSums();$('cntNote').textContent='';renderClear();if(LIST
 $('cntTab').onchange=e=>{const tr=e.target.closest('tr[data-m]'),r=tr&&countRows().find(x=>x.m===tr.dataset.m);if(!r)return;const v=e.target.value.trim(),cell=tr.querySelector('.res');
   if(v&&!/^\d+$/.test(v)){e.target.setAttribute('aria-invalid','true');cell.innerHTML='<span class="err">Enter a whole number, for example 0 or 12.</span>';$('cntSay').textContent=`${r.m}: enter a whole number.`;return}
   e.target.removeAttribute('aria-invalid');if(v)COUNTS.done[r.m]={n:+v,sap:r.sap,at:today()};else delete COUNTS.done[r.m];
-  const c=countOf(r);cell.innerHTML=countCell(r,c);$('cntSay').textContent=c?`${r.m}: ${diffText(c.n,r.sap)}.`:`${r.m}: not counted.`;counted()};
+  const c=countOf(r);cell.innerHTML=countCell(r,c);tr.querySelector('.sap').textContent=sapCell(r,c);$('cntSay').textContent=c?`${r.m}: ${diffText(c.n,r.sap)}.`:`${r.m}: not counted.`;counted()};
 /* Enter goes to the next part, as in a spreadsheet. */
 $('cntTab').onkeydown=e=>{if(e.key!=='Enter'||!e.target.matches('input'))return;e.preventDefault();const l=[...$('cntTab').querySelectorAll('input')],n=l[l.indexOf(e.target)+1];if(n)n.focus();else $('cntNext').hidden?e.target.blur():$('cntNext').focus()};
-$('cntNext').onclick=()=>{newList();renderCount();counted();scrollTo(0,0);$('cntTab').querySelector('input')?.focus({preventScroll:true})};
+$('cntNext').onclick=()=>{const s=COUNTS.skip,left=countRows().filter(r=>!countOf(r)).map(r=>r.m);
+  if(left.length){const m=new Set([...(s?.at===today()?s.m:[]),...left]),{order,clear}=toCount();
+    /* When every open part is skipped, the round starts again. */
+    COUNTS.skip={at:today(),m:[...order,...clear].some(r=>!countOf(r)&&!m.has(r.m))?[...m]:left}}newList();renderCount();counted();scrollTo(0,0);$('cntTab').querySelector('input')?.focus({preventScroll:true})};
 $('cntPrint').onclick=()=>{$('sheet').innerHTML=`<h1>Count list</h1><p>${esc(mon(today()))}.${SOURCE==='demo'?' <b>Fake demo data.</b>':''} Write the units that you find on the shelf. Write 0 if there are none.</p><table><thead><tr>${['No.','Part number','Name','Units counted','Notes'].map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${countRows().map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.m)}</td><td>${esc(r.name)}</td><td></td><td></td></tr>`).join('')}</tbody></table><div class="sign"><div>Counted by, date</div><div>Checked by, date</div></div>`;
   document.body.classList.add('sheet-mode');window.print()};
 const countCsv=()=>{const {order,clear}=toCount();return [['material','description','units_in_sap','units_counted','difference','value_of_difference','counted_on'],...[...order,...clear].map(r=>[r,countOf(r)]).filter(x=>x[1]).map(([r,c])=>[r.m,r.name,r.sap,c.n,c.n-r.sap,r.cost==null?'':Math.round((c.n-r.sap)*r.cost*100)/100,c.at])].map(r=>r.map(csvCell).join(',')).join('\n')+'\n'};
@@ -764,7 +779,7 @@ async function refreshSupplyPage(){if(!LIVE)return;LISTS={};ORDER=null;SP=SUPPLY
   const at=v=>v==='Yes'?'Out of stock':v==='No'?'In stock':'—';
   if(buy)LISTS.order={rows:obj(SP.orders)};
   if(start)LISTS.start={rows:obj(start)};
-  if(late)LISTS.late={tab:'Follow up',rows:obj(late.rows),total:late.total,help:'These orders are open for more days than 9 of 10 order lines need. Ask the supplier for a date.',empty:'No order is late.',
+  if(late)LISTS.late={tab:'Late orders',rows:obj(late.rows),total:late.total,value:late.value,help:'These orders are open for more days than 9 of 10 order lines need. Ask the supplier for a date.',empty:'No order is late.',
     cols:[['Part number',r=>`<b>${esc(r.material)}</b>`],['Name',r=>esc(r.description)],['Order number',r=>esc(r.po)],['Days open',r=>int(r.days_open),'n'],['Units late',r=>int(r.units),'n'],['Value',r=>peso(r.value),'n'],['On the shelf',r=>at(r.out_of_stock)]]};
   if(stop){const due=new Set(LISTS.order.rows.map(r=>r.material)),rows=obj(stop).filter(r=>r.why==='again'||!due.has(r.material)).map(r=>{const w=r.why==='warning';
       return {...r,warn:w,units:w?r.on_hand:r.unsold_units_received_last_12_months,cost:w?r.stock_value:r.value_of_unsold_units_received,why:w?'Early warning: no sale for 3 to 5 months':'Came in again, but does not move'}}),n=rows.filter(r=>r.warn).length;
@@ -814,7 +829,7 @@ const buyCsv=()=>[['material','order_qty','description','unit_cost','order_cost'
 $('dlBuy').onclick=()=>download(buyCsv(),`tqa_order_list_${new Date().toISOString().slice(0,10)}.csv`,'buyNote','List downloaded.',true);
 $('copyBuy').onclick=()=>copy(ORDER.rows.map(r=>noFormula(r.material.replace(/[\t\r\n]+/g,' '))+'\t'+r.qty).join('\n'),'buyNote','Copied: the part number and the quantity in two columns. Paste them into Excel or SAP.');
 function renderSupplyPage(){const s=SP,buy=LISTS.order,stockFile=SUPPLY?.files.find(f=>f.kind==='stock')?.files[0];$('buyBox').hidden=!buy;
-  if(buy)renderOrder();else{ORDER=null;$('spHead').textContent=s.has_lead?`${plural(s.late.lines,'order line')} ${s.late.lines===1?'is':'are'} late.`:'There is not enough data to order.';$('spSub').textContent='Load the sales files and the stock month file to see what to order.'}
+  renderLate();if(buy)renderOrder();else{ORDER=null;$('spHead').textContent=s.has_lead?`${plural(s.late.lines,'order line')} ${s.late.lines===1?'is':'are'} late.`:'There is not enough data to order.';$('spSub').textContent='Load the sales files and the stock month file to see what to order.'}
   $('spBasis').textContent=(stockFile?`Stock on hand is from the file ${stockFile}. `:'')+(s.as_of?`The last day in the order files is ${mon(s.as_of)}. `:'')+'Load new files before you order.';
   const keys=Object.keys(LISTS).filter(k=>LISTS[k].cols),n=k=>LISTS[k].total??LISTS[k].rows.length;$('otherBox').hidden=!keys.length;
   $('spTabs').innerHTML=keys.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===OTAB}">${LISTS[k].tab} (${int(n(k))})</button>`).join('');
@@ -825,6 +840,11 @@ function renderSupplyPage(){const s=SP,buy=LISTS.order,stockFile=SUPPLY?.files.f
   openRows('ordTab');
   $('ordMore').hidden=L.rows.length<=OSHOWN;
   $('ordCount').textContent=`The list shows ${int(Math.min(OSHOWN,L.rows.length))} of ${int(n(OTAB))}. The download has all of them.`;$('ordCount').hidden=n(OTAB)<=OSHOWN;}
+/* The late orders come before the order list: a late line can be the reason that a shelf is empty. */
+function renderLate(){const l=LISTS.late,out=l?.rows.length===l?.total?l?.rows.filter(r=>r.out_of_stock==='Yes').length:0;$('lateBox').hidden=!LISTS.order||!l?.total;if($('lateBox').hidden)return;
+  $('lateHead').textContent=`${plural(l.total,'order line')} (${peso(l.value)}) ${l.total===1?'is':'are'} late.`;
+  $('lateText').textContent=`${out?`${int(out)} of them ${out===1?'is for a part':'are for parts'} with no stock. `:''}Ask the supplier for a date before you order more.`}
+$('lateGo').onclick=()=>{OTAB='late';OSHOWN=10;renderSupplyPage();$('spTabs').querySelector('[data-k=late]').focus({preventScroll:true});$('otherBox').scrollIntoView()};
 /* Old open orders are a file to clean up in SAP, on the Method page. */
 function renderOldOrders(){const o=SP?.old;$('oldBox').hidden=!o?.lines;if(!o?.lines)return;
   $('oldText').textContent=`${plural(o.lines,'order line')} (${peso(o.value)}) ${o.lines===1?'is':'are'} open for more than ${SP.stale_days} days. Ask the supplier, or close the lines in SAP.`}

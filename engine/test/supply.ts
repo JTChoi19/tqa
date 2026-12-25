@@ -246,6 +246,9 @@ assert.equal(stockMonth('stock.csv', NaN), '');
     if (q.mu > 0 && h === 0) assert.equal(q.cur_fill, 0);
   }
   assert.equal(run.headline.lines_now, plan.filter(q => q.cur_OH > 0).length);
+  // the stock above the new maximum: part of the stock now, and at least the stock of the parts that the plan does not keep
+  const noPlan = plan.filter(q => q.S === 0).reduce((a, q) => a + q.cur_OH * q.unit_cost, 0), over = run.headline.value_over;
+  assert.ok(over >= noPlan - 1e-6 && over <= run.headline.value_now + 1e-6 && noPlan > 0);
   assert.ok(run.lead.usual >= 1); assert.ok(run.rules.every((g: any) => g.rule.includes('every week') || g.rule.startsWith('Do not keep')));
   // customers who wait cost less than lost sales, so the plan needs less stock; the session plan does not change
   const [half, wait] = e.whatIf({ review_period: 0.25, emergency_premium: 0.02 }, [{ eta: 0.5 }, { eta: 1 }]);
