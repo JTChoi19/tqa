@@ -23,7 +23,7 @@ of each part to select the stock level. The page has five parts:
 - **Method** (analysts): how the planner works, the test of the forecast methods, the part classes and groups, the full stock
   plan and the old open orders as files, seven settings, and the fixed values that the planner uses.
 
-**Files** in the header opens the page to load data: one drop area for the four SAP exports, then the page shows the
+**Files** is the page to load data: one drop area for the four SAP exports, then the page shows the
 result. New sales files replace the old ones; the other files add to them. It also has a data check (repeated sheets, missing months, returns,
 cancelled lines, dates outside the sheet month, sudden spikes, and amounts given per unit). **Find a part** in the header
 opens the sales history and the decision of one part. The page opens on the last used page.

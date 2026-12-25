@@ -36,7 +36,7 @@ nav{display:flex;padding:0 calc(var(--gut) - 14px)}
 nav a{color:var(--mut);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;padding:14px 14px 11px;border-bottom:3px solid transparent;min-height:48px}
 nav a:hover{color:var(--ink)}
 nav a[aria-current=page]{color:var(--ink);border-color:var(--red)}
-@media(max-width:600px){nav{padding:0;justify-content:space-between}nav a{padding-inline:clamp(6px,2.4vw,12px)}}
+@media(max-width:600px){nav{padding:0;justify-content:space-between}nav a{padding-inline:clamp(3px,1.4vw,12px);font-size:clamp(13px,3.8vw,15px)}}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,[tabindex]:focus-visible,label:has(:focus-visible).btn{outline:2px solid var(--ink);outline-offset:2px}
 nav a:focus-visible,.scroll:focus-visible{outline-offset:-3px}
 [tabindex="-1"]:focus-visible{outline:none}
@@ -66,8 +66,11 @@ h2.sec{font-size:clamp(22px,2.2vw,28px);margin:44px 0 8px}h3.sec{font-size:18px;
 @media(max-width:700px){.bars li{grid-template-columns:auto 1fr}.bars span,.track{grid-column:1/-1}.bars b{text-align:start}}
 .track div,.track,.pick button{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .grid.two>*{grid-column:span 6}.lab{margin:0;font-weight:600}.lab+.pick{margin:8px 0 0}
-#mnBox span,#mnBox i{display:block;font-style:normal;color:var(--mut)}#mnBox b{display:block;font-size:clamp(28px,3vw,40px);font-weight:600}
-.big{font-size:clamp(20px,2vw,26px);font-weight:600;margin:8px 0}
+#mnBox p{margin:0 0 8px;max-width:75ch}
+/* The money choices: one block for each plan, side by side. */
+.pick.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:16px 1px 16px 0}.pick.plans button{padding:16px 20px;text-align:start;font-weight:400}
+.plans :is(b,span){display:block}.plans b{font-size:clamp(24px,2.6vw,34px);line-height:1.2}.plans .in{font-size:14px;margin-top:8px}
+.minor{margin-top:44px;padding-top:24px;border-top:1px solid var(--line);row-gap:24px}.minor h2{font-size:18px;margin-bottom:8px}.minor #olHead{font-weight:600;margin:0 0 8px}
 .pick{display:flex;flex-wrap:wrap;margin:24px 0 16px}.pick button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border:1px solid var(--ink);margin:0 -1px -1px 0;background:#fff;color:var(--ink);cursor:pointer}
 .pick button[aria-pressed=true]{background:var(--ink);color:#fff}.pick button:focus-visible{outline-offset:-5px}.pick button[aria-pressed=true]:focus-visible{outline-color:#fff}
 /* controls */
@@ -131,7 +134,7 @@ body:has(dialog[open]){overflow:hidden}
 .total span,.total i{display:block;font-style:normal;font-size:14px;color:var(--mut)}.total b{display:block;font-size:24px;font-weight:600;line-height:1.2}.total>.btn,.total .next{margin-left:auto}.total .next{text-align:end}
 .grp{border-top:1px solid var(--ink);padding:20px 0}.grp .top3{display:grid;grid-template-columns:minmax(0,1fr) 170px 250px;gap:12px 32px;align-items:start}.grp h2,.hold h2{font-size:20px;margin:0 0 4px}.grp p{margin:4px 0;max-width:70ch}
 .grp .amt b{display:block;font-size:28px;font-weight:600;line-height:1.2}.grp .act{display:grid;gap:10px}.grp .act .btn{width:100%}.grp .more{margin-top:8px}.grp .gnew{font-weight:600}
-.hold{border-top:1px solid var(--ink);padding:20px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px 32px;align-items:end}.hold>p,.hold>details{grid-column:1/-1;margin:0}.hold>p:empty{display:none}.hold textarea{width:100%;resize:vertical;font:inherit;border:1px solid #767676;border-radius:0;background:var(--bg);color:var(--ink);padding:8px 10px}#groups{margin-top:28px}.grp .held{background:var(--ink);color:#fff}
+.hold{border-top:1px solid var(--ink);padding:20px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px 32px;align-items:end}.hold>p,.hold>details{grid-column:1/-1;margin:0}.hold>p:empty{display:none}.hold textarea{width:100%;resize:vertical;font:inherit;border:1px solid #767676;border-radius:0;background:var(--bg);color:var(--ink);padding:8px 10px}#groups{margin-top:28px}.grp.on{background:var(--band);border-top:3px solid var(--ok);padding-inline:16px}.grp .yes{margin:0}.grp .yes b{display:block;margin-bottom:4px}.grp .held{background:var(--ink);color:#fff}
 #heldList{list-style:none;padding:0;margin:8px 0;max-height:320px;overflow:auto}#heldList li{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}#heldList li button{margin-left:auto}
 @media(max-width:900px){.grp .top3,.hold{grid-template-columns:minmax(0,1fr)}}
 #cntTab input{max-width:110px}.off{color:#c40818}#cntTab td{vertical-align:middle}
@@ -142,7 +145,7 @@ html:has(:is(#clear,#count):not([hidden])){scroll-padding-bottom:110px}
 #sheet h1{font-size:22px}#sheet h2{font-size:15px;margin:14px 0 6px}#sheet p{margin:6px 0}#sheet table{font-size:11px}#sheet th,#sheet td{padding:4px 6px}#sheet tr{break-inside:avoid}#sheet thead{display:table-header-group}#sheet th{position:static}
 .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:40px;break-inside:avoid}.sign div{border-top:1px solid #000;padding-top:4px;font-size:12px}
 @media print{.chips,.find,.bar,.btn,.busy,.row,.data,.skip,#doneMsg,#alert{display:none!important}.top{padding:0 0 8px;border-bottom:2px solid #000}
-  main{padding:6px 0;max-width:none}.hero h1{font-size:22px;max-width:none}.hero p{font-size:13px;margin-top:4px}.kpis{margin:8px 0;gap:8px}.kpis>*{grid-column:span 3!important}.kpi{padding:6px 2px 2px}.kpi b{font-size:20px}.kpi span,.kpi i{font-size:11px}.fig{min-height:150px!important;break-inside:avoid}h2.sec{margin:10px 0 4px;font-size:15px}.sub{font-size:11px;margin-bottom:4px}.cards{gap:8px}.cards>*{grid-column:span 4!important}.cards>:first-child:nth-last-child(4),.cards>:first-child:nth-last-child(4)~*{grid-column:span 3!important}.card{break-inside:avoid;padding:8px}.card .n{font-size:20px}.card h3{font-size:14px}.card p{font-size:11px}.msg{padding:4px 8px;margin:4px 0;font-size:11px}body{font-size:11px}#ovList li{margin:2px 0}}
+  main{padding:6px 0;max-width:none}.hero h1{font-size:22px;max-width:none}.hero p{font-size:13px;margin-top:4px}.kpis{margin:8px 0;gap:8px}.kpis>*{grid-column:span 3!important}.kpi{padding:6px 2px 2px}.kpi b{font-size:20px}.kpi span,.kpi i{font-size:11px}.fig{min-height:150px!important;break-inside:avoid}h2.sec{margin:10px 0 4px;font-size:15px}.pick.plans{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:6px 1px 6px 0}.pick.plans button{padding:5px 10px;font-size:11px;min-height:0}.plans b{font-size:18px}.plans .in{font-size:10px;margin-top:2px}#mnBox p{margin:0 0 3px;max-width:none}.minor{margin-top:10px;padding-top:8px}.grid.minor>*{grid-column:span 6!important}.minor h2{font-size:13px;margin-bottom:3px}.minor #olHead{margin:0 0 3px}.minor .rowbtn{display:none}.sub{max-width:none}.note{font-size:10px;margin:4px 0}.bars{margin:6px 0}.bars li{padding:4px 0}.bars b{font-size:14px}.sub{font-size:11px;margin-bottom:4px}.cards{gap:8px}.cards>*{grid-column:span 4!important}.cards>:first-child:nth-last-child(4),.cards>:first-child:nth-last-child(4)~*{grid-column:span 3!important}.card{break-inside:avoid;padding:8px}.card .n{font-size:20px}.card h3{font-size:14px}.card p{font-size:11px}.msg{padding:4px 8px;margin:4px 0;font-size:11px}body{font-size:11px}#ovList li{margin:2px 0}}
 @page{size:A4;margin:12mm}
 /* A list becomes cards when its table does not fit the box (tidy() sets .cards-view). Phones have one column of facts, tablets have more. */
 .cards-view thead{display:none}
@@ -153,6 +156,10 @@ html:has(:is(#clear,#count):not([hidden])){scroll-padding-bottom:110px}
 .cards-view tr.click td:first-child{grid-column:1/-1;padding-inline-start:0;font-weight:600;font-size:16px}.cards-view tr.click td:first-child::before{display:none}
 .cards-view td:empty{display:none}
 @media(max-width:600px){.stack td.xs{display:none}
+  /* A short order line on a phone: number, name, quantity and cost, note. The part details have the rest. */
+  #buyTab tr{grid-template-columns:1fr 1fr;column-gap:0}#buyTab td:nth-child(-n+2),#buyTab td:last-child{grid-column:1/-1;padding-inline-start:0}
+  #buyTab td:nth-child(2)::before,#buyTab td:last-child::before,#buyTab td:is(:nth-child(3),:nth-child(4)):not(:last-child){display:none}
+  #buyTab td:is(:nth-child(5),:nth-child(6)){padding-inline-start:4em}#buyTab td:is(:nth-child(5),:nth-child(6))::before{width:3.5em;margin-inline-start:-4em}
   .top small{display:none}.find{order:3;width:100%}.find input{width:auto;flex:1}.btn:not(.link){width:100%;text-align:center}:is(.panel header,.find) .btn{width:auto}}
 </style>
 <script>/* In the card view of a list, each cell shows its column name. */
@@ -163,7 +170,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <header class="top">
   <div><b>TQA Parts Planner</b><small>Prepared for the Toyota Quezon Avenue parts team. Not an official Toyota product.</small></div>
   <form class="find" id="find" role="search"><input type="search" id="findQ" aria-label="Find a part: number or name" placeholder="Find a part" autocomplete="off"><button type="submit" class="btn sec">Find</button></form>
-  <div class="chips"><a class="chip" id="dataChip" href="#load"><i></i><span>Files: none loaded</span></a><span class="chip" id="engChip"><i></i><span id="engTxt">Calculator: starting</span></span></div>
+  <div class="chips"><a class="chip" id="dataChip" href="#load"><i></i><span>Files: none loaded</span></a><a class="chip" id="chkChip" href="#checks" hidden></a><span class="chip" id="engChip"><i></i><span id="engTxt">Calculator: starting</span></span></div>
 </header>
 <div class="bar">
 <nav id="tabs" aria-label="Pages">
@@ -171,6 +178,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <a href="#clear">Clear</a>
   <a href="#order">Order</a>
   <a href="#count">Count</a>
+  <a href="#load">Files</a>
   <a href="#method">Method</a>
 </nav>
 </div>
@@ -181,9 +189,10 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <div class="msg info" id="doneMsg" hidden></div>
 <!-- ============ START (shown in place of a page that has no data yet) ============ -->
 <section id="start">
-  <div class="hero"><h1>Load your files to see what to clear, order and count.</h1><p>The planner reads your sales and stock files from SAP. The files stay on this computer. You can also try it with fake demo data.</p></div>
+  <div class="hero" id="startWork" hidden><h1>The planner is making your results.</h1><p>This page opens when they are ready. Large files can take a minute on a slow computer.</p></div>
+  <div id="startLoad"><div class="hero"><h1>Load your files to see what to clear, order and count.</h1><p>The planner reads your sales and stock files from SAP. The files stay on this computer. You can also try it with fake demo data.</p></div>
   <div class="row" style="margin-top:24px"><button type="button" class="btn" id="emptyLoad">Load your files</button><button type="button" class="btn sec" id="emptyDemo">Try the demo data</button></div>
-  <p class="note" id="emptyNote">The calculator starts in the background. This takes a few seconds the first time.</p>
+  <p class="note" id="emptyNote">The calculator starts in the background. This takes a few seconds the first time.</p></div>
 </section>
 
 <!-- ============ SUMMARY ============ -->
@@ -194,21 +203,24 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <h2 class="sec">Progress at each stock file</h2>
     <ul class="bars" id="ovBars"></ul>
     <p class="note" id="ovLimit"></p>
+    <p class="sub" id="ovGap" hidden></p>
     <p class="note" id="ovKeep"></p>
-    <div id="ovWarn" hidden><h2 class="sec">Stop new dead stock</h2><p class="sub" id="ovWarnText"></p></div>
   </div>
   <h2 class="sec">Set how much money to keep in parts</h2>
-  <p class="lab" id="lvLab">The most stock value to keep, to serve one more customer request each month</p>
-  <div class="pick" id="lvPick" role="group" aria-labelledby="lvLab"></div>
-  <div class="band" id="mnBox" role="status"><span>Average stock value in the plan</span><b id="mnValue"></b><i id="mnLines"></i><i id="mnOver"></i><i id="mnNow"></i></div>
+  <p class="sub" id="lvLab">Compare the stock value and the customer requests that the shelf can serve.</p>
+  <div class="pick plans" id="lvPick" role="group" aria-labelledby="lvLab"></div>
+  <div id="mnBox" role="status"><p id="mnNow"></p><p id="mnOver"></p></div>
   <p class="note" id="mnNote"></p>
   <div class="row"><button type="button" class="btn" id="mnUse">Use this in the plan</button><span class="note" id="mnUsed"></span></div>
   <p class="sub" id="ovOrder" hidden></p>
-  <h2 class="sec">Decide if old parts are worth keeping</h2>
-  <p class="big" id="olHead"></p>
-  <p class="sub" id="olText"></p>
-  <p class="sub" id="olLater" hidden></p>
-  <p class="note" id="olNote"></p>
+  <div class="grid two minor">
+    <div id="ovWarn" hidden><h2>Stop new dead stock</h2><p class="sub" id="ovWarnText"></p></div>
+    <div><h2>Decide if old parts are worth keeping</h2>
+      <p id="olHead"></p>
+      <p class="sub" id="olText"></p>
+      <p class="sub" id="olLater" hidden></p>
+      <p class="note" id="olNote"></p></div>
+  </div>
   <div class="row" style="margin-top:20px"><button type="button" class="btn sec" id="printBtn">Print a one-page summary</button><span class="note">Use "Save as PDF" in the print window to get a PDF.</span></div>
 </section>
 
@@ -291,9 +303,10 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <div class="row"><button type="button" class="btn sec" id="useDemo">Try the demo data</button><button type="button" class="btn sec" id="supClear" hidden>Remove the stock, order and receipt files</button><button type="button" class="btn sec" id="keepClear" hidden>Delete the saved files and settings</button><span class="note" id="keepNote" role="status"></span></div>
   <div id="checkBox" hidden>
     <h2 class="sec" id="checkHead" tabindex="-1">Data check</h2>
-    <p class="sub">These points can change the results. Correct them in the export if you can, then load the files again.</p>
+    <h3 class="sec">These points can change the results</h3>
+    <p class="sub">Correct them in the export if you can, then load the files again.</p>
     <div id="checkList"></div>
-    <details id="infoBox"><summary>Other notes about the files</summary><div id="infoList"></div></details>
+    <details id="infoBox"><summary id="infoHead">For information</summary><div id="infoList"></div></details>
     <details id="spikeBox" hidden><summary>Largest sudden spikes</summary><div class="scroll tall"><table class="stack" id="spikeTab"></table></div></details>
   </div>
   <details style="margin-top:20px"><summary>Columns that the files need</summary>
@@ -440,7 +453,7 @@ const tidy=()=>{tidyT=0;
     else{e.removeAttribute('tabindex');e.removeAttribute('role');e.removeAttribute('aria-label')}}};
 const tidySoon=()=>{if(!tidyT)tidyT=requestAnimationFrame(tidy)};
 new MutationObserver(tidySoon).observe($('main'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open']});addEventListener('resize',tidySoon);
-const engine=(t,cls)=>{$('engTxt').textContent='Calculator: '+t;$('engChip').className='chip '+(cls||'')};
+const engine=(t,cls)=>{$('engTxt').textContent='Calculator: '+t;$('engChip').className='chip '+(cls||'');$('engChip').hidden=cls==='on'};
 
 /* ----------- drawing ----------- */
 /* One frame for every chart: a text name for screen readers, a redraw on resize, and the numbers as a table. */
@@ -507,7 +520,7 @@ function renderOverview(){const d=DEAD;if(!RUN)return;
   if(nm){const now=nm.value/nm.total;
     $('ovHead').textContent=`${p1(now)} of the stock value does not move. ${limit()===20?'TMP\u2019s limit':'The limit'} is ${limit()}%.`;
     $('ovSub').textContent=`That is ${peso(nm.value)} of ${peso(nm.total)}. ${approvalText(nm)}`;
-    renderBars(nm)}
+    renderBars(nm);renderGap(nm)}
   else{$('ovHead').textContent=`${pct(RUN.headline.ready_now)} of customer requests are ready from the shelf (model estimate).`;
     $('ovSub').innerHTML='To see how much stock does not move, <a href="#load">load the stock month file</a>.'}
   const o=SP?.has_stock?ORDER:null;$('ovOrder').hidden=!o?.rows.length;
@@ -537,26 +550,33 @@ function renderBars(nm){const l=progress(),g=toFinish(),on=CLEAR.filter(clears),
   const a=l[0],b=l[l.length-1];
   $('ovLimit').innerHTML=`${l.length>1?`From ${esc(mon(a.m))} to ${esc(mon(b.m))}, the stock that does not move went ${b.value<=a.value?'down':'up'} by ${peso(Math.abs(b.value-a.value))}. `:''}Dashed line: the ${limit()}% limit. Red: more than the limit. If TQA agrees on a different limit, change it in <a href="#settings">Settings</a>.`;
   $('ovKeep').innerHTML=SOURCE==='demo'?'':$('keep').checked?'Each new stock month file adds a bar. This browser keeps only the totals of the older files.':'Each new stock month file adds a bar. To keep the totals for next month, select "Remember my files and settings" on the <a href="#load">Files</a> page.'}
+/* The step from the approvals to the limit: how much more stock must go, what the rest is, and what the order list changes. */
+function renderGap(nm){const l=limit()/100,v=worth(CLEAR.filter(clears).concat(toFinish().flatMap(waiting))),x=after(nm,v),total=nm.total-v,on=x.share>l&&l<1;$('ovGap').hidden=!on;if(!on)return;
+  const f=DEAD.fresh?.value||0,held=worth(heldRows()),rest=worth(CLEAR.filter(r=>!DECIDED.held[r.m]&&!clears(r)&&!(toFinish().includes(r.g)&&!APPROVED.has(r.m)))),
+    parts=[f?`${peso(f)} of new parts (too early to judge)`:'',rest?`${peso(rest)} of parts that TQA keeps for now`:'',held?`${peso(held)} of parts held back`:''].filter(Boolean),
+    list=parts.length>1?`${parts.slice(0,-1).join(', ')} and ${parts.at(-1)}`:parts[0],buy=SP?.has_stock?ORDER?.cost||0:0;
+  $('ovGap').textContent=`${v?'After these approvals, t':'T'}o go from ${p1(x.share)} to ${limit()}%, TQA must clear or sell ${peso((x.left-l*total)/(1-l))} more.${list?` The rest includes ${list}.`:''}${buy?` The order list also changes the share: when its ${peso(buy)} of parts are on the shelf, the share is about ${p1(x.left/(total+buy))}, if the other stock stays the same.`:''}`}
 /* The early warning, with the result of the same rule on past dates. */
 function renderWarn(){const w=(LISTS.stop?.rows||[]).filter(r=>r.warn),t=LATER.filter(x=>x.warn.parts>=20).map(x=>Math.round(100*(1-x.warn.sold/x.warn.parts))),lo=Math.min(...t),hi=Math.max(...t);$('ovWarn').hidden=!w.length;if(!w.length)return;
-  $('ovWarnText').innerHTML=`${plural(w.length,'part')} (${peso(w.reduce((a,r)=>a+(r.cost||0),0))}) did not sell for 3 to 5 months. ${t.length?`In a test on past months, about ${lo===hi?lo:`${lo} to ${hi}`} of 100 parts like these did not sell again in the next ${laterMonths()} months. `:''}The parts team must not order more of them until a customer asks. <button type="button" class="btn link" id="ovStop">Show the "Do not reorder" list</button>`;
+  $('ovWarnText').innerHTML=`${plural(w.length,'part')} (${peso(w.reduce((a,r)=>a+(r.cost||0),0))}) did not sell for 3 to 5 months. ${t.length?`In a test on past months, about ${lo===hi?lo:`${lo} to ${hi}`} of 100 parts like these did not sell again in the next ${laterMonths()} months. `:''}The parts team must not order more of them until a customer asks. <button type="button" class="rowbtn" id="ovStop">Show the "Do not reorder" list</button>`;
   $('ovStop').onclick=()=>{OTAB='stop';OSHOWN=10;renderSupplyPage();go('order');$('spTabs').querySelector('[data-k=stop]').focus();$('otherBox').scrollIntoView()}}
+const planText=(v,x)=>`<span>Average stock value</span><b>${x&&!x.error?peso(x.headline.value_rec):'…'}</b>${x&&!x.error?`<span><strong>${pct(x.headline.ready_rec)}</strong> of requests are ready</span><span>${plural(x.headline.lines_rec,'part line')} on the shelf</span>`:''}<span class="in">Keeps up to ₱${int(v)} of stock to serve one more request each month</span>`;
 /* One choice sets the stock: how much stock value TQA keeps to serve one more request each month. The page compares the plans. */
 async function renderMoney(){if(!RUN)return;const own=+applied('m_request_value');
   if(MONEY.run!==RUN){MONEY={run:RUN};PICK={level:own}}
-  const run=RUN,levels=[...new Set([own,...LEVELS])].sort((a,b)=>a-b),h=RUN.headline;
-  $('lvPick').innerHTML=levels.map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===PICK.level}">₱${int(v)}</button>`).join('');
-  if(!MONEY.plans){$('mnValue').textContent='…';$('mnLines').textContent='The planner compares the choices.';$('mnOver').textContent=$('mnNow').textContent='';$('mnNote').textContent='';$('mnUse').hidden=true;$('mnUsed').textContent='';
+  const run=RUN,PLANS=MONEY.done,levels=[...new Set([own,...LEVELS])].sort((a,b)=>a-b),h=RUN.headline;
+  $('lvPick').innerHTML=levels.map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===PICK.level}">${planText(v,PLANS&&PLANS[levels.indexOf(v)])}</button>`).join('');
+  if(!MONEY.plans){$('mnNow').textContent='The planner compares the choices.';$('mnOver').textContent='';$('mnNote').textContent='';$('mnUse').hidden=true;$('mnUsed').textContent='';
     MONEY.plans=ask('what_if',[settings(),levels.map(v=>({request_value:v}))])}
   let r=null;try{r=await MONEY.plans}catch(e){fault(e)}
   if(run!==RUN)return;
+  if(r&&!r.error&&!MONEY.done){MONEY.done=r;const had=$('lvPick').contains(document.activeElement);renderMoney();if(had)$('lvPick').querySelector('[aria-pressed=true]')?.focus();return}
   const x=r&&!r.error&&r[levels.indexOf(PICK.level)],used=PICK.level===own;
-  if(!x||x.error){$('mnValue').textContent='—';$('mnLines').textContent='There is no plan for this choice.';return}
-  $('mnValue').textContent=peso(x.headline.value_rec);$('mnLines').textContent=`${plural(x.headline.lines_rec,'part line')} on the shelf. ${pct(x.headline.ready_rec)} of customer requests are ready (model estimate).`;
+  if(!x||x.error){$('mnNow').textContent='There is no plan for this choice.';$('mnOver').textContent='';return}
   /* The plan does not include the units above the new maximum, but the stock now does. The total makes the two figures comparable. */
   const over=RUN.has_stock?x.headline.value_over:0;$('mnOver').textContent=over>0?`TQA also has ${peso(over)} of old and extra stock that is not in the plan. Until it is cleared, the total is about ${peso(x.headline.value_rec+over)}.`:'';
   $('mnNow').textContent=`Now: ${peso(h.value_now)} in ${plural(h.lines_now,'part line')}${over>0?', with the old and extra stock':''}. ${pct(h.ready_now)} of requests are ready.`;
-  $('mnNote').textContent='A higher amount keeps more parts, and serves more requests. In tests on past months, fewer requests were ready than the model estimates, so do not use the percentage as a promise.';
+  $('mnNote').textContent='The percentages are model estimates. A higher amount keeps more parts, and serves more requests. In tests on past months, fewer requests were ready than the model estimates, so do not use the percentage as a promise.';
   $('mnUse').hidden=used;$('mnUsed').textContent=used?'The plan and the order list use this choice.':'This changes the plan and the order list.'}
 const pick=(id,key)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;PICK[key]=+b.dataset.v;renderMoney();$(id).querySelector('[aria-pressed=true]')?.focus()};
 function renderOld(){const o=OLD,later=laterRange(1);$('olLater').hidden=!later;$('olLater').textContent=later&&`Of 100 parts with no movement for about 2 years, ${later} sold again in the next ${laterMonths()} months.`;$('olText').hidden=$('olNote').hidden=!o;
@@ -666,15 +686,17 @@ function laterRange(g){const a=LATER.filter(x=>x.parts[g-1]>=20).map(x=>Math.rou
 const laterText=g=>{const r=laterRange(g);return r&&`Sold later: about ${r} of 100 parts like these sold again in the next ${laterMonths()} months.`};
 function laterMonths(){const m=LATER.map(x=>x.months),lo=Math.min(...m),hi=Math.max(...m);return lo===hi?lo:`${lo} to ${hi}`}
 function renderClear(focus){renderGroups();renderHeld();clearSums();if(focus)$('clearBox').querySelector(focus)?.focus()}
-function renderGroups(){const rc=!!DEAD.receipts,ask=[1,2,3].filter(g=>free(g).length&&ACTIONS[g-1]!==KEEP),v=worth(ask.flatMap(free)),n=[1,2,3].filter(g=>inGroup(g).length).length;
-  $('deadHead').textContent=ask.length?`Clear ${peso(v)} of dead stock with ${['one approval','two approvals'][ask.length-1]}.`:CLEAR.length?'There is no old stock to clear now.':'There is no dead stock to clear.';
+const APPROVE={[ACTIONS[0]]:'Approve scrap',[ACTIONS[1]]:'Approve discount',[ACTIONS[2]]:'Approve 6 more months'};
+function renderGroups(){const rc=!!DEAD.receipts,ask=toFinish(),v=worth(ask.flatMap(waiting)),done=worth(CLEAR.filter(clears)),n=[1,2,3].filter(g=>inGroup(g).length).length;
+  $('deadHead').textContent=ask.length?done?`${peso(done)} is approved to clear. ${['One more approval','Two more approvals'][ask.length-1]} can clear ${peso(v)}.`:`Clear ${peso(v)} of dead stock with ${['one approval','two approvals'][ask.length-1]}.`:done?`${peso(done)} is approved to clear.`:toApprove().length?'You decided to keep the old stock for now.':CLEAR.length?'There is no old stock to clear now.':'There is no dead stock to clear.';
   $('deadSub').textContent=CLEAR.length?`${plural(CLEAR.length,'part')} ${CLEAR.length===1?'does':'do'} not move. ${n>1?`The planner puts them into ${['two','three'][n-2]} groups, and each group has one suggestion.`:'They are in one group with one suggestion.'} You do not decide part by part.`:'Every part on the shelf sells, is in use, or is new.';
   $('groups').innerHTML=[1,2,3].filter(g=>inGroup(g).length).map(g=>{const a=free(g),w=waiting(g),on=a.length>w.length,held=inGroup(g).length-a.length,[name,why]=groupText(g),later=laterText(g),open=OPEN[g]||0;
     const news=on&&w.length?`<p class="gnew">${plural(w.length,'part')} ${w.length===1?'is':'are'} not in the approval of ${esc(DECIDED.on[g].at)}. Approve again to add ${w.length===1?'it':'them'}.</p>`:'';
-    return `<section class="grp" data-g="${g}" aria-labelledby="g${g}"><div class="top3"><div><h2 id="g${g}">${esc(name)}</h2><p>${esc(why)}</p>${later?`<p>${later}</p>`:''}${news}</div>
+    const ok=`${on?`Approve ${plural(w.length,'new part')}`:APPROVE[action(g)]}: ${peso(worth(w))}`;
+    return `<section class="grp${on?' on':''}" data-g="${g}" aria-labelledby="g${g}"><div class="top3"><div><h2 id="g${g}">${esc(name)}</h2><p>${esc(why)}</p>${later?`<p>${later}</p>`:''}${news}</div>
       <div class="amt"><b>${peso(worth(a))}</b><span>${plural(a.length,'part')}${held?`, ${int(held)} held back`:''}</span></div>
-      <div class="act"><label>Suggested action<select>${ACTIONS.map(x=>`<option${x===action(g)?' selected':''}>${x}</option>`).join('')}</select></label>
-        ${w.length||!on?`<button type="button" class="btn${ACTIONS[g-1]===KEEP&&action(g)===KEEP?' sec':''}" data-do="ok" aria-describedby="g${g}"${a.length?'':' disabled'}>${on?`Approve ${plural(w.length,'new part')}`:'Approve'}</button>`:''}${on?`<button type="button" class="btn sec" data-do="undo" aria-describedby="g${g}">Undo the approval</button>`:''}</div></div>
+      <div class="act">${on?`<p class="yes"><b><span class="ok" aria-hidden="true">✓</span> Approved on ${esc(DECIDED.on[g].at)}</b>${action(g)}. To change it, undo the approval.</p>`:`<label>${action(g)===ACTIONS[g-1]?'Suggested action':'Your action'}<select>${ACTIONS.map(x=>`<option${x===action(g)?' selected':''}>${x}</option>`).join('')}</select></label>`}
+        ${w.length||!on?`<button type="button" class="btn${ACTIONS[g-1]===KEEP&&action(g)===KEEP?' sec':''}" data-do="ok" aria-describedby="g${g}"${a.length?'':' disabled'}>${ok}</button>`:''}${on?`<button type="button" class="btn sec" data-do="undo" aria-describedby="g${g}">Undo the approval</button>`:''}</div></div>
       <button type="button" class="btn link more" data-do="more" aria-expanded="${!!open}" aria-describedby="g${g}">${open?'Hide the parts':'Look at the largest parts'}</button>${open?groupTable(g,open,rc):''}</section>`}).join('')}
 function groupTable(g,open,rc){const v=inGroup(g);
   return `<div class="scroll"><table class="stack"><thead><tr>${['Part number','Name','Units','Value','Last sale'].concat(rc?['Last receipt']:[],['Exception']).map(h=>`<th scope="col"${h==='Units'||h==='Value'?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${v.slice(0,open).map(r=>{const id=esc(r.m),h=!!DECIDED.held[r.m];
@@ -686,10 +708,11 @@ const heldRows=()=>CLEAR.filter(r=>DECIDED.held[r.m]);
 function renderHeld(){const h=heldRows();$('heldBox').hidden=!h.length;$('heldHead').textContent=`${plural(h.length,'part')} held back, ${peso(worth(h))}`;
   $('heldList').innerHTML=h.map(r=>`<li data-m="${esc(r.m)}"><b>${esc(r.m)}</b> <span>${esc(r.name)}</span><button type="button" class="btn link" aria-label="Do not hold back ${esc(r.m)}">Do not hold back</button></li>`).join('')}
 function clearSums(){const d=DEAD;if(!d?.has_on_hand)return;
-  const on=CLEAR.filter(clears),v=worth(on),nm=d.not_moving,share=(x,y=0)=>nm.total-x-y>0?`${(100*Math.max(nm.value-x-y,0)/(nm.total-x-y)).toFixed(1)}%`:'—',f=d.fresh?.parts?d.fresh:null;
+  const on=CLEAR.filter(clears),v=worth(on),nm=d.not_moving,share=(x,y=0)=>nm.total-x-y>0?p1(Math.max(nm.value-x-y,0)/(nm.total-x-y)):'—',f=d.fresh?.parts?d.fresh:null;
   $('tValue').textContent=peso(v);$('tParts').textContent=on.length?plural(on.length,'part'):'No group is approved yet.';
   $('tShare').textContent=share(v);$('tNow').textContent=`Now: ${share(0)}. ${limitText()}.`;
   $('freshNote').textContent=f?`The share includes ${plural(f.parts,'new part')} (${peso(f.value)}) that first came in during the last 12 months. It is too early to clear ${f.parts===1?'it':'them'}, so ${f.parts===1?'it is':'they are'} not in a group. Without ${f.parts===1?'it':'them'}, the share is ${share(v,f.value)}.`:'';
+  $('cPrint').classList.toggle('sec',!CLEAR.some(approved));
   if(RUN)renderOverview();
   $('keepHint').innerHTML=SOURCE==='demo'?'Decisions on the demo data are not kept.':$('keep').checked?'This browser keeps your decisions.':'Your decisions stay until you close or reload the page. To keep them, select "Remember my files and settings" on the <a href="#load">Files</a> page.'}
 /* Decisions on the demo data are not kept, because the demo data is not kept. */
@@ -761,8 +784,8 @@ function renderSupply(s){SUPPLY=s||null;renderFiles();renderChecks()}
 /* One list of points to check, from the sales files and from the other files. */
 const checks=()=>[...(FLAGS?.flags||[]).map(x=>({check:x.level==='check',html:`<b>${esc(x.title)} (${int(x.count)})</b>${esc(mon(x.detail))}`})),
   ...(SUPPLY?.notes||[]).map(n=>({check:n.level==='warn',html:esc(mon(n.text))}))];
-function renderChecks(){const all=checks(),draw=(id,on)=>{const l=all.filter(x=>x.check===on);$(id).innerHTML=l.map(x=>`<div class="flag${on?' check':''}">${x.html}</div>`).join('')||'<p class="note">The check found no problem.</p>';return l.length};
-  $('checkBox').hidden=!RUN&&!SUPPLY;draw('checkList',true);$('infoBox').hidden=!draw('infoList',false);
+function renderChecks(){const bad=checks().filter(x=>x.check).length;$('chkChip').hidden=!bad;$('chkChip').textContent=`${plural(bad,'point')} to check`;const all=checks(),draw=(id,on)=>{const l=all.filter(x=>x.check===on);$(id).innerHTML=l.map(x=>`<div class="flag${on?' check':''}">${x.html}</div>`).join('')||'<p class="note">The check found no problem.</p>';return l.length};
+  $('checkBox').hidden=!RUN&&!SUPPLY;draw('checkList',true);const info=draw('infoList',false);$('infoBox').hidden=!info;$('infoHead').textContent=`For information (${int(info)})`;
   const sp=FLAGS?.spikes||[];$('spikeBox').hidden=!sp.length;
   $('spikeTab').innerHTML=`<thead><tr><th scope="col">Part number</th><th scope="col">Name</th><th scope="col">Month</th><th scope="col">Units</th><th scope="col">Normal month</th><th scope="col">Times normal</th><th scope="col">Who bought</th></tr></thead><tbody>${sp.slice(0,100).map(x=>`<tr><td style="white-space:nowrap">${esc(x.material)}</td><td>${esc(x.description)}</td><td>${esc(mon(x.month))}</td><td class="n"><b>${int(x.units)}</b></td><td class="n">${int(x.normal)}</td><td class="n">${(x.times).toFixed(1)}</td><td>${esc(x.customer)}</td></tr>`).join('')}</tbody>`}
 
@@ -780,15 +803,15 @@ async function refreshSupplyPage(){if(!LIVE)return;LISTS={};ORDER=null;SP=SUPPLY
   if(buy)LISTS.order={rows:obj(SP.orders)};
   if(start)LISTS.start={rows:obj(start)};
   if(late)LISTS.late={tab:'Late orders',rows:obj(late.rows),total:late.total,value:late.value,help:'These orders are open for more days than 9 of 10 order lines need. Ask the supplier for a date.',empty:'No order is late.',
-    cols:[['Part number',r=>`<b>${esc(r.material)}</b>`],['Name',r=>esc(r.description)],['Order number',r=>esc(r.po)],['Days open',r=>int(r.days_open),'n'],['Units late',r=>int(r.units),'n'],['Value',r=>peso(r.value),'n'],['On the shelf',r=>at(r.out_of_stock)]]};
+    cols:[['Part number',partLink],['Name',r=>esc(r.description)],['Order number',r=>esc(r.po)],['Days open',r=>int(r.days_open),'n'],['Units late',r=>int(r.units),'n'],['Value',r=>peso(r.value),'n'],['On the shelf',r=>at(r.out_of_stock)]]};
   if(stop){const due=new Set(LISTS.order.rows.map(r=>r.material)),rows=obj(stop).filter(r=>r.why==='again'||!due.has(r.material)).map(r=>{const w=r.why==='warning';
       return {...r,warn:w,units:w?r.on_hand:r.unsold_units_received_last_12_months,cost:w?r.stock_value:r.value_of_unsold_units_received,why:w?'Early warning: no sale for 3 to 5 months':'Came in again, but does not move'}}),n=rows.filter(r=>r.warn).length;
     LISTS.stop={tab:'Do not reorder',rows,help:`${rows.length>n?'Some parts came in again during the last 12 months, but they do not move. Find out who asked for them. ':''}${n?`${plural(n,'part')} ${n===1?'has':'have'} an early warning: ${n===1?'it':'they'} did not sell for 3 to 5 months. Do not order more until a customer asks.`:''}`,empty:'There is no part to stop.',
-    cols:[['Part number',r=>`<b>${esc(r.material)}</b>`],['Name',r=>esc(r.description)],['Why',r=>r.why],['Units',r=>int(r.units),'n'],['Value',r=>peso(r.cost),'n'],['Last receipt',r=>esc(mon(r.last_receipt_month||'None'))],['Last sale',r=>esc(mon(r.last_sale_month||'None'))]]}}
+    cols:[['Part number',partLink],['Name',r=>esc(r.description)],['Why',r=>r.why],['Units',r=>int(r.units),'n'],['Value',r=>peso(r.cost),'n'],['Last receipt',r=>esc(mon(r.last_receipt_month||'None'))],['Last sale',r=>esc(mon(r.last_sale_month||'None'))]]}}
   if(!LISTS[OTAB])OTAB=Object.keys(LISTS).find(k=>LISTS[k].cols)||'late';
   OSHOWN=10;BSHOWN=10;renderSupplyPage()}
-/* A part with a stock plan opens its details. A part from the stock file has no plan to show. */
-const partLink=r=>r.note.includes('from the stock file')?`<b>${esc(r.material)}</b>`:`<button type="button" class="rowbtn">${esc(r.material)}</button>`;
+/* Every part number on the Order page opens the part details. */
+const partLink=r=>`<button type="button" class="rowbtn">${esc(r.material)}</button>`;
 /* The amounts to select from: less than the cost of all parts. When that cost is small, the last choice is all parts. */
 const startCost=()=>(LISTS.start?.rows||[]).reduce((a,r)=>a+(r.order_cost||0),0);
 function budgets(){const all=Math.ceil(startCost()),l=BUDGETS.filter(v=>v<all);return l.length<BUDGETS.length&&all?[...l,all]:l}
@@ -811,8 +834,8 @@ function renderOrder(){makeOrder();const o=ORDER;if(!o)return;const L=LISTS.orde
     +(wrong?`<div class="chkrow"><p><b class="off">You counted units of ${plural(wrong,'part')} that SAP does not show.</b> Correct SAP and load a new stock file before you order ${wrong===1?'it':'them'}.</p></div>`:'');
   $('checkRows').innerHTML=c&&`<h2 class="sec">Check before you order</h2>${c}`;
   const top=Math.min(25,n);$('bigText').textContent=n>top?`Look at these first. The ${top} largest lines hold ${pct(o.rows.slice(0,top).reduce((a,r)=>a+r.cost,0)/Math.max(o.cost,1))} of the cost.`:'';
-  $('buyTab').innerHTML=`<thead><tr>${['Part number','Name','On hand','On order','Order','Cost','Note'].map((h,i)=>`<th scope="col"${i>1&&i<6?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${o.rows.slice(0,BSHOWN).map(r=>{const k=countOf({m:r.material,sap:r.on_hand}),link=partLink(r);
-    return `<tr${link.includes('rowbtn')?` class="click" data-m="${esc(r.material)}"`:''}><td style="white-space:nowrap">${link}</td><td>${esc(r.description)}</td><td class="n">${int(r.on_hand)}</td><td class="n">${r.on_order==null?'':int(r.on_order)}</td><td class="n"><b>${int(r.qty)}</b></td><td class="n">${peso(r.cost)}</td><td>${k&&k.n!==r.on_hand?`<b class="off">Counted ${int(k.n)} on the shelf.</b> `:''}${esc(r.note)}</td></tr>`}).join('')||'<tr><td colspan="7">No fast-moving part needs an order now.</td></tr>'}</tbody>`;
+  $('buyTab').innerHTML=`<thead><tr>${['Part number','Name','On hand','On order','Order','Cost','Note'].map((h,i)=>`<th scope="col"${i>1&&i<6?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${o.rows.slice(0,BSHOWN).map(r=>{const k=countOf({m:r.material,sap:r.on_hand});
+    return `<tr class="click" data-m="${esc(r.material)}"><td style="white-space:nowrap">${partLink(r)}</td><td>${esc(r.description)}</td><td class="n">${int(r.on_hand)}</td><td class="n">${r.on_order==null?'':int(r.on_order)}</td><td class="n"><b>${int(r.qty)}</b></td><td class="n">${peso(r.cost)}</td><td>${k&&k.n!==r.on_hand?`<b class="off">Counted ${int(k.n)} on the shelf.</b> `:''}${esc(r.note)}</td></tr>`}).join('')||'<tr><td colspan="7">No fast-moving part needs an order now.</td></tr>'}</tbody>`;
   openRows('buyTab');$('buyBtns').hidden=!n;$('buyMore').hidden=n<=BSHOWN;$('buyMore').textContent=BSHOWN<100?`Show ${int(Math.min(90,n-BSHOWN))} more`:`Show ${int(Math.min(100,n-BSHOWN))} more`;
   $('buyCount').textContent=n>BSHOWN?`The list shows ${int(BSHOWN)} of ${int(n)}. The download has all of them.`:'';
   const all=LISTS.start?.rows||[];$('budBox').hidden=!all.length;
@@ -836,7 +859,7 @@ function renderSupplyPage(){const s=SP,buy=LISTS.order,stockFile=SUPPLY?.files.f
   const L=LISTS[OTAB];if(!L?.cols)return;
   $('spHelp').textContent=L.help;
   $('dlOrd').textContent={late:'Download the late orders (CSV)',stop:'Download this list (CSV)'}[OTAB];
-  $('ordTab').innerHTML=`<thead><tr>${L.cols.map(c=>`<th scope="col"${c[2]?' class="n"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${L.rows.slice(0,OSHOWN).map(r=>{const cells=L.cols.map((c,i)=>`<td${c[2]?' class="n"':i?'':' style="white-space:nowrap"'}>${c[1](r)}</td>`).join('');return cells.includes('rowbtn')?`<tr class="click" data-m="${esc(r.material)}">${cells}</tr>`:`<tr>${cells}</tr>`}).join('')||`<tr><td colspan="${L.cols.length}">${L.empty}</td></tr>`}</tbody>`;
+  $('ordTab').innerHTML=`<thead><tr>${L.cols.map(c=>`<th scope="col"${c[2]?' class="n"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${L.rows.slice(0,OSHOWN).map(r=>{const cells=L.cols.map((c,i)=>`<td${c[2]?' class="n"':i?'':' style="white-space:nowrap"'}>${c[1](r)}</td>`).join('');return `<tr class="click" data-m="${esc(r.material)}">${cells}</tr>`}).join('')||`<tr><td colspan="${L.cols.length}">${L.empty}</td></tr>`}</tbody>`;
   openRows('ordTab');
   $('ordMore').hidden=L.rows.length<=OSHOWN;
   $('ordCount').textContent=`The list shows ${int(Math.min(OSHOWN,L.rows.length))} of ${int(n(OTAB))}. The download has all of them.`;$('ordCount').hidden=n(OTAB)<=OSHOWN;}
@@ -868,13 +891,13 @@ $('foundClose').onclick=()=>$('found').close();$('found').onclick=e=>{if(e.targe
 /* The part details give the same answer as the Order and Clear pages. A stock CSV file has no order list, so the plan gives the number. */
 function partLists(m,r){const o=ORDER?.rows.find(x=>x.material===m),c=CLEAR.find(x=>x.m===m),q=ORDER?o?.qty:r.order_qty,out=LISTS.order?.rows.some(x=>x.material===m);
   const w=LISTS.start?.rows.find(x=>x.material===m);
-  return (q?`${o?.extra?'Start to stock it: order':'Order now:'} <b>${int(q)}</b>.`:out?'It is possibly bought for each job, so it is not in the order list.':w?`Not urgent. With a budget on the Order page, order <b>${int(w.order_qty)}</b> to start to stock it.`:'No order is necessary now.')+(c?` On the Clear page: ${plural(c.units,'unit')}, ${clears(c)?'approved to clear':DECIDED.held[m]?'held back':'not approved yet'}.`:'')}
+  return (o?.on_order?`On order: <b>${int(o.on_order)}</b>. `:'')+(q?`${o?.extra?'Start to stock it: order':'Order now:'} <b>${int(q)}</b>.`:out?'It is possibly bought for each job, so it is not in the order list.':w?`Not urgent. With a budget on the Order page, order <b>${int(w.order_qty)}</b> to start to stock it.`:'No order is necessary now.')+(c?` On the Clear page: ${plural(c.units,'unit')}, ${clears(c)?'approved to clear':DECIDED.held[m]?'held back':'not approved yet'}.`:'')}
 function renderPart(d){
   const r=d.rec||{};
   $('detail').innerHTML=`<h2 id="partHead" tabindex="-1">${esc(d.material)}</h2><p style="margin:2px 0 10px">${esc([d.desc,d.group].filter(Boolean).join(' · '))}</p>
     ${r.action?`<p><span class="tag ${TAG[r.action]}">${esc(r.action)}</span></p><p style="font-size:17px;margin:8px 0"><b>New maximum: ${plural(r.S,'unit')}.</b> Now: ${int(r.current_level)}.</p>
     ${r.on_hand!=null?`<p>On hand: <b>${int(r.on_hand)}</b>. ${partLists(d.material,r)}</p>`:''}
-    <p>${esc(r.reason)}</p><p class="note">Ready when a customer asks: ${pct(r.fill_rate)}.</p>`:`<p class="note">This part is not in the plan. It did not sell in the planning period.</p>${d.on_hand!=null?`<p>On hand: <b>${int(d.on_hand)}</b>.</p>`:''}`}
+    ${ORDER?.rows.some(x=>x.material===d.material&&x.note.includes('from the stock file'))?'<p>The order quantity comes from the use in the stock file, because the sales files show less than half of that use.</p>':''}<p>${esc(r.reason)}</p><p class="note">Ready when a customer asks: ${pct(r.fill_rate)}.</p>`:`<p class="note">This part has no stock plan, because the sales files show no sale in the planning period.${ORDER?.rows.some(x=>x.material===d.material)?' The order quantity comes from the use in the stock file.':''}</p>${d.on_hand!=null?`<p>On hand: <b>${int(d.on_hand)}</b>. ${partLists(d.material,{})}</p>`:''}`}
     ${d.y.length?`<div class="fig" id="figPart" style="min-height:220px"></div><p class="note">Grey bars: units sold each month. Black line: expected units a month without body repair jobs (${esc(d.method)}).</p>`:'<p class="note">The sales files have no sale of this part.</p>'}`;
   if(d.y.length)svgHistory('figPart',d);
 }
@@ -921,7 +944,7 @@ function settings(){const o={...group('m_'),...group('pct_',100)};
   o.omega_max=0.5;o.review_period=+applied('n_review_days')/(365.25/12);return o}
 async function runAll(){const r=await call('run',settings());if(!r)return false;if(r.error){fault(r.error);return false}
   renderRun(r);await refreshDead();await refreshMix();await refreshFlags();await refreshSupplyPage();OLD=await call('old_stock');renderOverview();
-  ANALYST=false;renderCount();renderFiles();go(PAGE);renderMoney();return true}
+  ANALYST=false;renderCount();renderFiles();READY=true;go(PAGE);renderMoney();return true}
 /* The part detail opens over the list. The dialog keeps the keyboard inside, closes with Escape, and Close returns to the same row.
    To open it from another list, give its rows class "click" and data-m, put the part number in a .rowbtn, and call openRows(id). */
 let PANEL_LIST='foundTab';
@@ -974,14 +997,18 @@ const auditHtml=a=>`<p>${int(a.raw_lines)} lines read. ${int(a.cancelled_lines_r
   (a.read_log?`<p>${a.read_log.map(esc).join('<br>')}</p>`:'');
 
 /* ----------- events ----------- */
-/* The five pages, and the Files page that the header opens. MOVED: names of earlier versions of this page, so old bookmarks work. */
+/* The pages in the menu. MOVED: names of earlier versions of this page, so old bookmarks work. */
 const PAGES={summary:'Summary',clear:'Clear',order:'Order',count:'Count',method:'Method',load:'Files'};
 const MOVED={overview:'summary',decisions:'summary',dead:'clear',supply:'order',how:'method',parts:'method',settings:'method',mix:'method',ret:'method',fcheck:'method',checks:'load'};
 const pageOf=t=>PAGES[t]?t:MOVED[t];
 let LAST='summary';try{LAST=pageOf(localStorage.getItem('tqa_page'))||LAST}catch(e){}
 let PAGE=LAST;
 /* A page without data shows the start screen. The Order page can work with the order files only. */
-const noData=t=>!RUN&&t!=='load'&&t!=='method'&&!(t==='order'&&!$('spView').hidden);
+/* WORK: the planner reads files or makes the first plan now. READY: a full plan is on the pages. */
+let WORK=0,READY=false;
+const showWork=()=>{$('startWork').hidden=!WORK;$('startLoad').hidden=!!WORK};
+const working=fn=>async(...a)=>{WORK++;showWork();try{return await fn(...a)}finally{WORK--;showWork()}};
+const noData=t=>!READY&&t!=='load'&&t!=='method'&&!(t==='order'&&!$('spView').hidden);
 /* Show one page. With user = true, it also adds a history step (so Back works). Focus moves to the page heading unless the user used the menu. */
 function go(t,user,keepFocus){const part={settings:'setHead',checks:'checkHead'}[t];t=PAGE=pageOf(t);if(t!=='load')LAST=t;
   document.querySelectorAll('#tabs a').forEach(x=>x.hash==='#'+t?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
@@ -1057,7 +1084,7 @@ async function restore(){let kept={};
 async function loadFiles(files){if(!files.length||!LIVE)return;$('doneMsg').hidden=true;
   let held;try{held=await bytes(files)}catch(e){fault(e);return}
   await useFiles(held)}
-async function useFiles(files,again){
+const useFiles=working(async(files,again)=>{
   const data=copyOf(files);
   busy(true,'Reading files…');let r=null;
   try{r=await ask('load_files',[data],data.map(d=>d.data))}catch(e){console.error(e);fault(e)}finally{busy(false)}
@@ -1075,7 +1102,7 @@ async function useFiles(files,again){
   const not=ig.size?` The planner did not read these files, because their columns do not fit: ${esc([...ig].join(', '))}.`:'';
   if(!window.CAPS){await refreshSupplyPage();go(PAGE);loadMsg(`${plural(files.length-ig.size,'file')} loaded.${not} Load the sales files to make the plan.`,true);return true}
   if(!(await runAll()))return false;
-  if(!again)showResult(`${plural(files.length-ig.size,'file')} loaded.${not}`);return true}
+  if(!again)showResult(`${plural(files.length-ig.size,'file')} loaded.${not}`);return true});
 /* After loading, go to the last used page. The line at the top says what to look at. */
 function showResult(t){const n=checks().filter(x=>x.check).length;loadMsg('');if(PAGE==='load')go(LAST,true);
   $('doneMsg').innerHTML=`${t}${RUN?.has_stock?'':' Load the stock month file to see what to clear, order and count.'}${n?` <a href="#checks">${plural(n,'point')} to check in the data</a>.`:''}`;$('doneMsg').hidden=false;say($('doneMsg').textContent)}
@@ -1086,9 +1113,9 @@ $('supClear').onclick=async()=>{const had=!!(RUN?.has_stock||RUN?.lead);if(!(awa
   if(had&&window.CAPS){await runAll()}else{await refreshDead();await refreshSupplyPage();renderOverview();go(PAGE)}loadMsg('The stock, order and receipt files are removed. The sales data stays.',true);$('files').focus()};
 {const d=$('drop');d.ondragover=e=>{e.preventDefault();d.classList.add('hot')};d.ondragleave=()=>d.classList.remove('hot');
   d.ondrop=e=>{e.preventDefault();d.classList.remove('hot');loadFiles([...e.dataTransfer.files])}}
-async function loadDemo(){$('doneMsg').hidden=true;const r=await call('load_demo');if(!r)return;if(r.error){loadMsg(esc(r.error));return}
+const loadDemo=working(async()=>{$('doneMsg').hidden=true;const r=await call('load_demo');if(!r)return;if(r.error){loadMsg(esc(r.error));return}
   const x=await call('load_demo_supply');SOURCE='demo';AUDIT=r.audit;SALES_FILES=['demo_sales.csv'];window.CAPS=r.caps;$('dataChip').classList.add('on');$('dataChip').querySelector('span').textContent='Files: fake demo, Jan 2024 to Jun 2025';$('audit').innerHTML=auditHtml(r.audit);renderSupply(x?.supply);
-  if(await runAll()){loadMsg('');go(LAST,true)}}
+  if(await runAll()){loadMsg('');go(LAST,true)}});
 $('useDemo').onclick=$('emptyDemo').onclick=loadDemo;
 $('emptyLoad').onclick=()=>go('load',true);
 const TPL='material,on_hand,on_order,lead_time,critical,pack_size,salvage_value,unit_cost\nDEMO-0001,35,10,1,FALSE,1,,\nDEMO-0002,120,0,1,TRUE,1,,\n';

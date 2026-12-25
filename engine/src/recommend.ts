@@ -41,7 +41,7 @@ export function classify(rec: number, cur: number): string {
 }
 
 export function reason(a: string, mu: number, dm: number, n: number, drop: boolean, rule: RuleEffect = null): string {
-  const sold = `Sold in ${Math.trunc(dm)} of ${Math.trunc(n)} months. Forecast: ${fixed(mu, 1)} units a month.`;
+  const sold = `Sold in ${Math.trunc(dm)} of ${Math.trunc(n)} months. Forecast: ${mu >= 10 ? commas(mu) : fixed(mu, 1)} units a month.`;
   let why = WHY[a];
   if (rule === 'usual' && a !== 'Keep less') why = 'The new maximum is one usual order, so the next customer does not wait.';
   if (rule === 'rare') why = 'The part sold in too few months to keep stock. Order it when a customer asks.';
