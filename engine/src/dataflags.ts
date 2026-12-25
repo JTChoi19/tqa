@@ -48,7 +48,7 @@ export function dataFlags(l: Lines, am: Amounts, M: Monthly, audit: Record<strin
         (retValue ? `, ₱${Math.round(retValue).toLocaleString('en-US')} (${salesValue > 0 ? Math.round((retValue / salesValue) * 1000) / 10 : 0}% of sales)` : '') +
         `. Order types: ${types}. The planner subtracts returns from the sales of the same month. Parts with the most returns: ${top}.` });
   }
-  if (outside) flags.push({ key: 'dates', level: 'check', title: 'Dates outside the sheet month', count: outside,
+  if (outside) flags.push({ key: 'dates', level: 'info', title: 'Dates outside the sheet month', count: outside,
     detail: `${outside.toLocaleString('en-US')} lines have an invoice date more than 1 month from the month of their sheet, for example ${outsideEx.join('; ')}. The planner uses the sheet month. Check that the dates are correct.` });
   if (am.per_unit) flags.push({ key: 'unit', level: 'info', title: 'Amounts are for one unit', count: am.lines_checked,
     detail: `On lines with 2 or more units, the ${am.basis} and the cost are the values for one unit, but the discount is for the whole line. ` +
@@ -56,7 +56,7 @@ export function dataFlags(l: Lines, am: Amounts, M: Monthly, audit: Record<strin
       `and cost × quantity as the line cost on these lines, so the unit costs, the stock values and the sales totals are correct. Return lines stay as they are.` });
   if (noPrice) flags.push({ key: 'noprice', level: 'info', title: 'Lines with no sales amount', count: noPrice,
     detail: `${noPrice.toLocaleString('en-US')} lines sold units with a sales amount of zero (for example warranty or free parts). They count as demand.` });
-  if (below) flags.push({ key: 'below', level: 'check', title: 'Lines sold below cost', count: below,
+  if (below) flags.push({ key: 'below', level: 'info', title: 'Lines sold below cost', count: below,
     detail: `${below.toLocaleString('en-US')} lines have a cost higher than the sales amount. The loss is ₱${Math.round(belowValue).toLocaleString('en-US')}.` });
   // spikes: one month much higher than the normal month of the part
   const T = M.T, spikes: Spike[] = [];
